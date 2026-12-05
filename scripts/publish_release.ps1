@@ -1,7 +1,7 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-Validates the four public Windows release assets and optionally creates a GitHub prerelease.
+Validates the eight public Windows release assets and optionally creates a GitHub prerelease.
 
 .DESCRIPTION
 Dry run is the default. Pass -Publish -Draft to create the preferred inspection draft,
@@ -21,6 +21,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "release_policy.ps1")
+. (Join-Path $PSScriptRoot "release_naming_common.ps1")
 
 $releaseRepository = "moorwp-jpg/Auto-Framing-For-OBS"
 
@@ -118,17 +119,22 @@ if ($releaseChannel -ine "Preview") {
 }
 
 $outputPath = ConvertTo-ProjectPath -Path $OutputDir
-$baseName = "$pluginName-$Tag-windows-x64"
-$zipPath = Resolve-RequiredFile (Join-Path $outputPath "$baseName.zip") "Release ZIP"
-$zipChecksumPath = Resolve-RequiredFile "$zipPath.sha256" "Release ZIP checksum"
-$installerPath = Resolve-RequiredFile (Join-Path $outputPath "$baseName-installer.exe") `
-    "Release installer"
-$installerChecksumPath = Resolve-RequiredFile "$installerPath.sha256" `
-    "Release installer checksum"
+$assets = @(foreach ($edition in "cpu", "directml") {
+    $names = @{ PluginName = $pluginName; Version = $version; IncludeDirectML = ($edition -ceq "directml") }
+    $installerName = (Get-ReleaseInstallerBaseName @names) + ".exe"
+    $zipName = (Get-ReleasePackageName @names) + ".zip"
+    foreach ($asset in @(
+        @{ Name = $installerName; Description = "Release installer" },
+        @{ Name = $zipName; Description = "Release ZIP" }
+    )) {
+        $path = Resolve-RequiredFile (Join-Path $outputPath $asset.Name) "$edition $($asset.Description)"
+        $sidecar = Resolve-RequiredFile "$path.sha256" "$edition $($asset.Description) checksum"
+        Assert-AssetChecksum $path $sidecar
+        $path
+        $sidecar
+    }
+})
 $notesPathResolved = Resolve-RequiredFile (ConvertTo-ProjectPath $NotesPath) "Release notes"
-Assert-AssetChecksum $zipPath $zipChecksumPath
-Assert-AssetChecksum $installerPath $installerChecksumPath
-$assets = @($installerPath, $installerChecksumPath, $zipPath, $zipChecksumPath)
 
 $ghPath = $null
 if (-not $NoAuthCheck) {

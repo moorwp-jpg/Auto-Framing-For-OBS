@@ -32,8 +32,15 @@ function New-ReleaseCreateArguments {
     if ($TargetSha -notmatch '^[0-9a-f]{40}$') {
         throw "Release target is not an exact 40-character commit SHA: $TargetSha"
     }
-    if ($Assets.Count -ne 4) {
-        throw "A public release must contain exactly four assets."
+    if ($Assets.Count -ne 8) {
+        throw "A public release must contain exactly eight assets."
+    }
+    $names = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($asset in $Assets) {
+        $name = [IO.Path]::GetFileName($asset)
+        if ([string]::IsNullOrWhiteSpace($name) -or -not $names.Add($name)) {
+            throw "A public release must contain distinct asset file names: $name"
+        }
     }
     $arguments = @("release", "create", $Tag) + $Assets + @(
         "--title", $Title,
