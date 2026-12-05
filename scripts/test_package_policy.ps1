@@ -54,8 +54,11 @@ function Invoke-FixturePackage([string[]]$Arguments, [string]$Description, [stri
     $PSNativeCommandUseErrorActionPreference = $false
     $output = & pwsh -NoProfile -NonInteractive -File $packageScript -BuildConfig RelWithDebInfo @Arguments 2>&1
     $code = $LASTEXITCODE
-    $message = ($output | ForEach-Object { "$_" }) -join " "
-    $message = ($message -replace '\x1b\[[0-9;]*m', '') -replace '\s+', ' '
+    # PowerShell can wrap a diagnostic and prefix each continuation with a pipe.
+    $message = ($output | ForEach-Object {
+        ("$_" -replace '\x1b\[[0-9;]*m', '') -replace '(?m)^\s*\|\s*', ''
+    }) -join " "
+    $message = $message -replace '\s+', ' '
 
     if ($ExpectedError) {
         if ($code -eq 0 -or $message -notmatch $ExpectedError) {
