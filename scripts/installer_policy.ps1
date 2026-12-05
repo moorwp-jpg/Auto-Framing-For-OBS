@@ -90,81 +90,116 @@ function Get-InnoSetupVersion {
     throw "Could not determine a nonzero Inno Setup compiler version from FileVersionInfo: $CompilerPath"
 }
 
-function Get-PublicV011ArchivePolicy {
+function Read-InstallerPolicy {
     param([string]$PolicyPath = (Get-InstallerPolicyPath))
 
-    if (-not (Test-Path -LiteralPath $PolicyPath -PathType Leaf)) {
-        throw "Installer payload policy not found: $PolicyPath"
+    $document = Get-Content -Raw -LiteralPath $PolicyPath | ConvertFrom-Json -AsHashtable
+    if ($document.schemaVersion -cne 2) {
+        throw "Unsupported installer payload policy schema: $($document.schemaVersion)"
     }
-    $document = Get-Content -Raw -LiteralPath $PolicyPath | ConvertFrom-Json
-    $sourceProperty = $document.PSObject.Properties["previousHashSource"]
-    if ($null -eq $sourceProperty -or $null -eq $document.previousHashSource) {
-        throw "Installer payload policy is missing previousHashSource."
+    $counts = @{ cpu = 13; directml = 18 }
+    if ($document.editions.Count -ne $counts.Count -or $document.payload.Count -ne 18) {
+        throw "Installer policy must declare two editions and 18 payload items."
     }
-    foreach ($property in @("release", "asset", "assetSHA256")) {
-        if ($null -eq $document.previousHashSource.PSObject.Properties[$property]) {
-            throw "Installer payload policy previousHashSource is missing '$property'."
+    foreach ($edition in $counts.Keys) {
+        if ($edition -cnotin $document.editions.Keys -or $document.editions[$edition].payloadCount -cne $counts[$edition]) {
+            throw "Invalid payload count for edition '$edition'."
         }
     }
-    $release = [string]$document.previousHashSource.release
-    $asset = [string]$document.previousHashSource.asset
-    $sha256 = [string]$document.previousHashSource.assetSHA256
-    if ([string]::IsNullOrWhiteSpace($release)) {
-        throw "Installer payload policy previousHashSource.release is empty."
+
+    $ids = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $paths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $stagingPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($item in $document.payload) {
+        if ([string]::IsNullOrWhiteSpace($item.id) -or -not $ids.Add($item.id)) {
+            throw "Installer payload IDs must be nonempty and unique: $($item.id)"
+        }
+        foreach ($name in "stagingPath", "relativePath") {
+            $null = Resolve-InstallerTargetPath -ObsRoot ([IO.Path]::GetTempPath()) -RelativePath $item[$name]
+        }
+        if (-not $paths.Add($item.relativePath.Replace('/', '\')) -or
+            -not $stagingPaths.Add($item.stagingPath.Replace('/', '\'))) {
+            throw "Installer payload paths must be unique: $($item.id)"
+        }
+        if ($item.editions.Count -eq 0 -or @($item.editions | Where-Object { $_ -cnotin @("cpu", "directml") }).Count -or
+            @($item.editions | Select-Object -Unique).Count -ne $item.editions.Count) {
+            throw "Invalid payload edition for '$($item.id)'."
+        }
+        foreach ($name in "shared", "recognizedManualUpgrade", "removeOnUninstall") {
+            if ($item[$name] -isnot [bool]) { throw "Invalid $name for '$($item.id)'." }
+        }
+        if ($item.releaseHashes -isnot [array]) { throw "Missing release hashes for '$($item.id)'." }
+        $versions = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+        foreach ($entry in $item.releaseHashes) {
+            if ($entry.version -cnotin @("0.1.1", "0.2.0") -or -not $versions.Add($entry.version) -or
+                $entry.sha256 -cnotmatch '^[0-9a-f]{64}$') {
+                throw "Invalid recognized manual-upgrade hash for '$($item.id)'."
+            }
+        }
     }
-    if ($asset -cne "obs-auto-framing-v0.1.1-windows-x64.zip") {
-        throw "Installer payload policy has an unexpected v0.1.1 archive name: $asset"
+    foreach ($edition in $counts.Keys) {
+        if (@($document.payload | Where-Object { $edition -cin $_.editions }).Count -ne $counts[$edition]) {
+            throw "Installer payload count differs for edition '$edition'."
+        }
     }
-    if ($sha256 -cnotmatch '^[0-9a-f]{64}$') {
-        throw "Installer payload policy has an invalid lowercase v0.1.1 archive SHA-256."
+    $cpuIds = @($document.payload | Where-Object { "cpu" -cin $_.editions } | ForEach-Object id)
+    $dmlIds = @($document.payload | Where-Object { "directml" -cin $_.editions } | ForEach-Object id)
+    if (($cpuIds -join '|') -cne ($dmlIds[0..12] -join '|')) {
+        throw "CPU payload must match the first 13 DirectML IDs."
     }
-    return [pscustomobject]@{
-        Release = $release
-        Asset = $asset
-        SHA256 = $sha256
+    $null = Get-PreviousInstallerAssets -Document $document
+    $old = @($document.previousReleases | Where-Object version -CEQ "0.2.0")[0].installerState
+    if ($old.schemaVersion -cne 1 -or $old.edition -cne "cpu" -or
+        ($old.payloadIds -join '|') -cne ($cpuIds[0..10] -join '|')) {
+        throw "Invalid v0.2.0 installer state."
     }
+    foreach ($id in $old.payloadIds) {
+        $item = @($document.payload | Where-Object id -CEQ $id)[0]
+        if ("0.2.0" -cnotin $item.releaseHashes.version) {
+            throw "Missing v0.2.0 installer-state hash for '$id'."
+        }
+    }
+    return $document
 }
 
-function Assert-PublicV011ArchiveIdentity {
-    param(
-        [Parameter(Mandatory = $true)][string]$ArchiveFileName,
-        [Parameter(Mandatory = $true)][string]$ActualSHA256,
-        [Parameter(Mandatory = $true)]$Policy
-    )
+function Get-PreviousInstallerAssets {
+    param($Document = (Read-InstallerPolicy))
 
-    if ($ArchiveFileName -cne [string]$Policy.Asset) {
-        throw "The v0.1.1 upgrade test archive filename must be '$($Policy.Asset)'; found '$ArchiveFileName'."
+    if ($Document.previousReleases.Count -ne 2) { throw "Expected two previous releases." }
+    $pins = [ordered]@{}
+    foreach ($version in "0.1.1", "0.2.0") {
+        $entries = @($Document.previousReleases | Where-Object version -CEQ $version)
+        if ($entries.Count -ne 1) { throw "Missing or ambiguous pins for v$version." }
+        $release = $entries[0]
+        $stem = "obs-auto-framing-v$version-windows-x64"
+        if ($release.zipAsset -cne "$stem.zip" -or $release.zipSHA256 -cnotmatch '^[0-9a-f]{64}$') {
+            throw "Invalid public ZIP pin for v$version."
+        }
+        $pins[$release.zipAsset] = $release.zipSHA256
+        if ($version -ceq "0.2.0") {
+            if ($release.installerAsset -cne "$stem-installer.exe" -or $release.installerSHA256 -cnotmatch '^[0-9a-f]{64}$') {
+                throw "Invalid public installer pin for v$version."
+            }
+            $pins[$release.installerAsset] = $release.installerSHA256
+        }
     }
-    if ($ActualSHA256 -notmatch '^[0-9a-fA-F]{64}$') {
-        throw "The v0.1.1 upgrade test archive has an invalid SHA-256 value."
-    }
-    $actualNormalized = $ActualSHA256.ToLowerInvariant()
-    if ($actualNormalized -cne [string]$Policy.SHA256) {
-        throw "The v0.1.1 upgrade test archive does not match the published public release. " +
-            "Expected SHA-256: $($Policy.SHA256) Actual SHA-256: $actualNormalized"
-    }
-    return $true
+    return $pins
 }
 
-function Assert-PublicV011UpgradeArchive {
-    param(
-        [Parameter(Mandatory = $true)][string]$ArchivePath,
-        [string]$PolicyPath = (Get-InstallerPolicyPath)
-    )
+function Assert-PreviousInstallerAssetIdentity {
+    param([string]$Name, [string]$SHA256, $Pins = (Get-PreviousInstallerAssets))
 
-    if (-not (Test-Path -LiteralPath $ArchivePath -PathType Leaf)) {
-        throw "The v0.1.1 upgrade test archive was not found: $ArchivePath"
-    }
-    $policy = Get-PublicV011ArchivePolicy -PolicyPath $PolicyPath
-    $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $ArchivePath).Hash.ToLowerInvariant()
-    $null = Assert-PublicV011ArchiveIdentity `
-        -ArchiveFileName ([System.IO.Path]::GetFileName($ArchivePath)) `
-        -ActualSHA256 $actual -Policy $policy
-    return [pscustomobject]@{
-        File = [System.IO.Path]::GetFileName($ArchivePath)
-        SHA256 = $actual
-        Release = $policy.Release
-    }
+    if ($Name -cnotin $Pins.Keys) { throw "Unexpected public asset name: $Name" }
+    if ($SHA256 -cne $Pins[$Name]) { throw "Public asset SHA-256 mismatch: $Name" }
+}
+
+function Assert-PreviousInstallerAsset {
+    param([string]$Path, $Pins = (Get-PreviousInstallerAssets))
+
+    $file = Get-Item -LiteralPath $Path
+    $hash = (Get-FileHash -LiteralPath $file.FullName).Hash.ToLowerInvariant()
+    Assert-PreviousInstallerAssetIdentity -Name $file.Name -SHA256 $hash -Pins $Pins
+    return $hash
 }
 
 function Resolve-InstallerTargetPath {
@@ -214,79 +249,54 @@ function ConvertTo-InstallerRelativePath {
 }
 
 function Get-InstallerPayloadDescriptor {
-    param([string]$PolicyPath = (Get-InstallerPolicyPath))
+    param(
+        [ValidateSet("cpu", "directml")][string]$Edition = "cpu",
+        [string]$PolicyPath = (Get-InstallerPolicyPath)
+    )
 
-    if (-not (Test-Path -LiteralPath $PolicyPath -PathType Leaf)) {
-        throw "Installer payload policy not found: $PolicyPath"
-    }
-    $null = Get-PublicV011ArchivePolicy -PolicyPath $PolicyPath
-    $document = Get-Content -Raw -LiteralPath $PolicyPath | ConvertFrom-Json
-    if ($document.schemaVersion -ne 1) {
-        throw "Unsupported installer payload policy schema: $($document.schemaVersion)"
-    }
-
-    $items = @($document.payload)
-    if ($items.Count -ne 11) {
-        throw "Installer payload policy must contain exactly 11 files; found $($items.Count)."
-    }
-
-    $ids = [System.Collections.Generic.HashSet[string]]::new(
-        [System.StringComparer]::OrdinalIgnoreCase)
-    $paths = [System.Collections.Generic.HashSet[string]]::new(
-        [System.StringComparer]::OrdinalIgnoreCase)
-    foreach ($item in $items) {
-        foreach ($property in @(
-            "id", "stagingPath", "relativePath", "shared",
-            "recognizedManualUpgrade", "removeOnUninstall", "previousHashes"
-        )) {
-            if ($null -eq $item.PSObject.Properties[$property]) {
-                throw "Installer payload item is missing '$property'."
-            }
-        }
-        if ([string]::IsNullOrWhiteSpace([string]$item.id) -or
-            -not $ids.Add([string]$item.id)) {
-            throw "Installer payload IDs must be nonempty and unique: $($item.id)"
-        }
-        if (-not $paths.Add([string]$item.relativePath)) {
-            throw "Installer payload destination paths must be unique: $($item.relativePath)"
-        }
-        $null = Resolve-InstallerTargetPath -ObsRoot ([System.IO.Path]::GetTempPath()) `
-            -RelativePath ([string]$item.stagingPath)
-        $null = Resolve-InstallerTargetPath -ObsRoot ([System.IO.Path]::GetTempPath()) `
-            -RelativePath ([string]$item.relativePath)
-        foreach ($previous in @($item.previousHashes)) {
-            if ([string]$previous.version -notmatch '^\d+\.\d+\.\d+$' -or
-                [string]$previous.sha256 -notmatch '^[0-9a-f]{64}$') {
-                throw "Invalid recognized manual-upgrade hash for '$($item.id)'."
-            }
-        }
-    }
-    return $items
-}
-
-function Get-InstallerExpectedRelativePaths {
-    return @(Get-InstallerPayloadDescriptor | ForEach-Object { [string]$_.stagingPath })
+    return (Read-InstallerPolicy -PolicyPath $PolicyPath).payload | Where-Object { $Edition -cin $_.editions }
 }
 
 function Get-ResolvedInstallerPayloadPolicy {
-    param([Parameter(Mandatory = $true)][string]$StagingRoot)
+    param(
+        [Parameter(Mandatory = $true)][string]$StagingRoot,
+        [ValidateSet("cpu", "directml")][string]$Edition = "cpu"
+    )
 
     $root = (Resolve-Path -LiteralPath $StagingRoot).Path
-    return @(Get-InstallerPayloadDescriptor | ForEach-Object {
-        $source = Resolve-InstallerTargetPath -ObsRoot $root -RelativePath $_.stagingPath
+    foreach ($item in Get-InstallerPayloadDescriptor -Edition $Edition) {
+        $source = Resolve-InstallerTargetPath -ObsRoot $root -RelativePath $item.stagingPath
         [pscustomobject]@{
-            Id = [string]$_.id
-            StagingPath = [string]$_.stagingPath
-            RelativePath = [string]$_.relativePath
-            Shared = [bool]$_.shared
-            RecognizedManualUpgrade = [bool]$_.recognizedManualUpgrade
-            RemoveOnUninstall = [bool]$_.removeOnUninstall
-            PreviousHashes = @($_.previousHashes | ForEach-Object {
-                ([string]$_.sha256).ToLowerInvariant()
-            })
-            InstalledHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $source).Hash.ToLowerInvariant()
+            Id = $item.id
+            StagingPath = $item.stagingPath
+            RelativePath = $item.relativePath
+            Shared = $item.shared
+            RecognizedManualUpgrade = $item.recognizedManualUpgrade
+            RemoveOnUninstall = $item.removeOnUninstall
+            PreviousHashes = @($item.releaseHashes | ForEach-Object sha256)
+            InstalledHash = (Get-FileHash -LiteralPath $source).Hash.ToLowerInvariant()
+        }
+    }
+}
+
+function Get-InstallerKnownStates {
+    param([object[]]$CpuPolicy, [object[]]$DirectMLPolicy)
+
+    $document = Read-InstallerPolicy
+    $old = @($document.previousReleases | Where-Object version -CEQ "0.2.0")[0]
+    $oldRecords = @(foreach ($id in $old.installerState.payloadIds) {
+        $item = @($document.payload | Where-Object id -CEQ $id)[0]
+        [pscustomobject]@{
+            Id = $item.id
+            RelativePath = $item.relativePath
+            InstalledHash = @($item.releaseHashes | Where-Object version -CEQ $old.version)[0].sha256
+            Shared = $item.shared
+            RemoveOnUninstall = $item.removeOnUninstall
         }
     })
+    [pscustomobject]@{ SchemaVersion = "1"; Version = $old.version; Edition = ""; Records = $oldRecords }
+    [pscustomobject]@{ SchemaVersion = "2"; Version = "0.3.0"; Edition = "cpu"; Records = $CpuPolicy }
+    [pscustomobject]@{ SchemaVersion = "2"; Version = "0.3.0"; Edition = "directml"; Records = $DirectMLPolicy }
 }
 
 function Test-InstallerRootLocationPolicy {
@@ -327,13 +337,16 @@ function Test-ObsInstallationRoot {
 }
 
 function Assert-InstallerStaging {
-    param([Parameter(Mandatory = $true)][string]$StagingRoot)
+    param(
+        [Parameter(Mandatory = $true)][string]$StagingRoot,
+        [ValidateSet("cpu", "directml")][string]$Edition = "cpu"
+    )
 
     if (-not (Test-Path -LiteralPath $StagingRoot -PathType Container)) {
         throw "Installer staging directory not found: $StagingRoot"
     }
     $root = (Resolve-Path -LiteralPath $StagingRoot).Path
-    $expected = @(Get-InstallerExpectedRelativePaths)
+    $expected = @(Get-InstallerPayloadDescriptor -Edition $Edition | ForEach-Object stagingPath)
     foreach ($relativePath in $expected) {
         $resolved = Resolve-InstallerTargetPath -ObsRoot $root -RelativePath $relativePath
         if (-not (Test-Path -LiteralPath $resolved -PathType Leaf)) {
@@ -341,15 +354,10 @@ function Assert-InstallerStaging {
         }
     }
 
-    $files = @(Get-ChildItem -LiteralPath $root -Recurse -File)
+    $files = @(Get-ChildItem -LiteralPath $root -Recurse -File -Force)
     $relativeFiles = @($files | ForEach-Object {
         ConvertTo-InstallerRelativePath -Root $root -Path $_.FullName
     })
-    $unexpected = @($relativeFiles | Where-Object { $expected -notcontains $_ })
-    if ($unexpected.Count -gt 0) {
-        throw "Installer policy failed; unexpected files: $($unexpected -join ', ')"
-    }
-
     $blockedExtensions = @(
         ".7z", ".bat", ".c", ".cc", ".cmake", ".cpp", ".cxx", ".exe", ".h", ".hpp",
         ".ilk", ".iobj", ".ipdb", ".iss", ".lib", ".obj", ".pdb", ".ps1", ".pt",
@@ -368,6 +376,11 @@ function Assert-InstallerStaging {
     if ($privatePaths.Count -gt 0) {
         throw "Installer policy failed; private model, pose, or notice names are forbidden: $($privatePaths -join ', ')"
     }
+    $unexpected = @($relativeFiles | Where-Object { $expected -notcontains $_ })
+    if ($unexpected.Count -gt 0) {
+        throw "Installer policy failed; unexpected files: $($unexpected -join ', ')"
+    }
+
     $models = @(Get-ChildItem -LiteralPath (
         Join-Path $root "data\obs-plugins\obs-auto-framing\models") -File)
     if ($models.Count -ne 1 -or $models[0].Name -cne "yolox_tiny.onnx") {
@@ -376,217 +389,175 @@ function Assert-InstallerStaging {
 }
 
 function Test-InstallerOwnershipManifest {
-    param(
-        [Parameter(Mandatory = $true)]$Manifest,
-        [Parameter(Mandatory = $true)][object[]]$Policy,
-        [Parameter(Mandatory = $true)][string]$ObsRoot,
-        [Parameter(Mandatory = $true)][string]$InstalledVersion
-    )
+    param($Manifest, [object[]]$States, [string]$ObsRoot, [switch]$Uninstall)
 
     function Invalid([string]$Reason) {
-        return [pscustomobject]@{ Valid = $false; Reason = $Reason; Records = @() }
+        [pscustomobject]@{ Valid = $false; Reason = $Reason; State = $null; Records = @() }
     }
 
-    if ($null -eq $Manifest.Metadata -or $null -eq $Manifest.Files) {
-        return Invalid "Manifest metadata or file records are missing."
-    }
+    if ($null -eq $Manifest) { return Invalid "ownership manifest is missing" }
     $metadata = $Manifest.Metadata
-    $rootExpected = [System.IO.Path]::GetFullPath($ObsRoot).TrimEnd('\', '/')
+    $hasEdition = if ($metadata -is [Collections.IDictionary]) {
+        "Edition" -iin $metadata.Keys
+    }
+    else { $null -ne $metadata.PSObject.Properties["Edition"] }
+    $matches = @($States | Where-Object {
+        $_.SchemaVersion -ceq $metadata.SchemaVersion -and $_.Version -ceq $metadata.InstalledVersion -and
+            (($_.SchemaVersion -ceq "1" -and -not $hasEdition -and -not $Uninstall) -or
+                ($_.SchemaVersion -ceq "2" -and $hasEdition -and $_.Edition -ceq $metadata.Edition))
+    })
+    if ($matches.Count -ne 1) {
+        return Invalid "SchemaVersion, InstalledVersion or Edition does not match a supported installation"
+    }
+    $state = $matches[0]
+    if ($metadata.FileCount -cne [string]$state.Records.Count -or @($Manifest.Files).Count -ne $state.Records.Count) {
+        return Invalid "FileCount does not match the compiled payload count"
+    }
+    if ($metadata.Complete -cne "true") { return Invalid "Complete is missing or is not exactly true" }
     try {
-        $rootRecorded = [System.IO.Path]::GetFullPath([string]$metadata.ObsRoot).TrimEnd('\', '/')
+        $rootMatches = [IO.Path]::GetFullPath($metadata.ObsRoot).TrimEnd('\','/') -ieq [IO.Path]::GetFullPath($ObsRoot).TrimEnd('\','/')
     }
-    catch {
-        return Invalid "Manifest OBS root is invalid."
-    }
-    if ([string]$metadata.SchemaVersion -cne "1" -or
-        [string]$metadata.InstalledVersion -cne $InstalledVersion -or
-        [string]$metadata.FileCount -cne ([string]$Policy.Count) -or
-        $metadata.Complete -isnot [bool] -or -not $metadata.Complete -or
-        $rootRecorded -ine $rootExpected) {
-        return Invalid "Manifest metadata is incomplete or inconsistent."
-    }
+    catch { $rootMatches = $false }
+    if (-not $rootMatches) { return Invalid "recorded OBS root differs from the uninstall root" }
 
-    $records = @($Manifest.Files)
-    if ($records.Count -ne $Policy.Count) {
-        return Invalid "Manifest file count does not match the compiled payload."
-    }
-    for ($index = 0; $index -lt $Policy.Count; $index++) {
-        $record = $records[$index]
-        $expected = $Policy[$index]
-        if ([string]$record.Id -cne $expected.Id -or
-            [string]$record.RelativePath -cne $expected.RelativePath -or
-            [string]$record.InstalledVersion -cne $InstalledVersion -or
-            [string]$record.InstalledSHA256 -cne $expected.InstalledHash -or
-            $record.Shared -isnot [bool] -or $record.Shared -ne $expected.Shared -or
-            $record.RemoveOnUninstall -isnot [bool] -or
-            $record.RemoveOnUninstall -ne $expected.RemoveOnUninstall -or
-            $record.CreatedByInstaller -isnot [bool] -or
-            $record.ExistedBefore -isnot [bool] -or
-            ([string]$record.OriginalSHA256 -ne "" -and
-                [string]$record.OriginalSHA256 -notmatch '^[0-9a-f]{64}$')) {
-            return Invalid "Manifest file record $index does not match the compiled payload."
+    for ($index = 0; $index -lt $state.Records.Count; $index++) {
+        $record = $Manifest.Files[$index]
+        $expected = $state.Records[$index]
+        $section = "File.$index"
+        if ($record.Id -cne $expected.Id) { return Invalid "$section has a missing, swapped, or unexpected payload ID" }
+        if ($record.RelativePath -cne $expected.RelativePath) { return Invalid "$section path differs from the compiled allowlist" }
+        if ($record.InstalledVersion -cne $state.Version) { return Invalid "$section installed version is invalid" }
+        if ($record.InstalledSHA256 -cne $expected.InstalledHash) { return Invalid "$section hash differs from the compiled payload hash" }
+        foreach ($field in "CreatedByInstaller", "ExistedBefore", "Shared", "RemoveOnUninstall") {
+            if ($record.$field -cnotin @("true", "false")) { return Invalid "$section $field is not a valid Boolean" }
+            if ($field -ceq "Shared" -and (($record.Shared -ceq "true") -ne $expected.Shared)) {
+                return Invalid "$section shared classification differs from compiled policy"
+            }
+            if ($field -ceq "RemoveOnUninstall" -and (($record.RemoveOnUninstall -ceq "true") -ne $expected.RemoveOnUninstall)) {
+                return Invalid "$section removal classification differs from compiled policy"
+            }
         }
-        try {
-            $null = Resolve-InstallerTargetPath -ObsRoot $ObsRoot `
-                -RelativePath ([string]$record.RelativePath)
-        }
-        catch {
-            return Invalid "Manifest file record $index contains an unsafe path."
+        if ($null -eq $record.OriginalSHA256 -or $record.OriginalSHA256 -cnotmatch '^(?:[0-9a-f]{64})?$') {
+            return Invalid "$section OriginalSHA256 is malformed"
         }
     }
-    return [pscustomobject]@{ Valid = $true; Reason = ""; Records = $records }
+    [pscustomobject]@{ Valid = $true; Reason = ""; State = $state; Records = @($Manifest.Files) }
 }
 
 function Get-InstallerPreflightPlan {
-    param(
-        [Parameter(Mandatory = $true)][string]$ObsRoot,
-        [Parameter(Mandatory = $true)][object[]]$Policy,
-        [Parameter(Mandatory = $true)][string]$InstalledVersion,
-        $ExistingManifest
-    )
+    param([string]$ObsRoot, [object[]]$Policy, [object[]]$States, $ExistingManifest)
 
-    $validatedManifest = $null
+    $prior = @{}
     if ($null -ne $ExistingManifest) {
-        $validatedManifest = Test-InstallerOwnershipManifest -Manifest $ExistingManifest `
-            -Policy $Policy -ObsRoot $ObsRoot -InstalledVersion $InstalledVersion
-        if (-not $validatedManifest.Valid) {
-            throw "Existing installer manifest is invalid; no payload files may be changed. $($validatedManifest.Reason)"
+        $validated = Test-InstallerOwnershipManifest -Manifest $ExistingManifest -States $States -ObsRoot $ObsRoot
+        if (-not $validated.Valid) {
+            throw "Existing installer ownership manifest is incomplete or invalid. $($validated.Reason)"
         }
+        foreach ($record in $validated.Records) { $prior[$record.Id] = $record }
     }
 
-    $plan = [System.Collections.Generic.List[object]]::new()
-    for ($index = 0; $index -lt $Policy.Count; $index++) {
-        $item = $Policy[$index]
+    foreach ($item in $Policy) {
         $target = Resolve-InstallerTargetPath -ObsRoot $ObsRoot -RelativePath $item.RelativePath
-        if (-not (Test-Path -LiteralPath $target -PathType Leaf)) {
-            $plan.Add([pscustomobject]@{
-                Id = $item.Id; Action = "InstallNew"; CreatedByInstaller = $true
-                ExistedBefore = $false; OriginalSHA256 = ""; TargetPath = $target
-            })
-            continue
+        $plan = [ordered]@{
+            Id = $item.Id; Action = "InstallNew"; Copy = $true; CreatedByInstaller = $true
+            ExistedBefore = $false; OriginalSHA256 = ""; TargetPath = $target
         }
-
-        $currentHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $target).Hash.ToLowerInvariant()
-        if ($null -ne $validatedManifest) {
-            $record = $validatedManifest.Records[$index]
-            if ($currentHash -cne $item.InstalledHash) {
-                throw "Installer-owned payload '$($item.RelativePath)' was modified; no files may be changed."
+        if (Test-Path -LiteralPath $target -PathType Leaf) {
+            $currentHash = (Get-FileHash -LiteralPath $target).Hash.ToLowerInvariant()
+            $record = $prior[$item.Id]
+            if ($null -ne $record) {
+                if ($currentHash -cne $record.InstalledSHA256) {
+                    throw "Installer-owned payload '$($item.RelativePath)' was modified; no files may be changed."
+                }
+                $plan.Action = "CarryPriorInstallerOwnership"
+                $plan.CreatedByInstaller = $record.CreatedByInstaller -ceq "true"
+                $plan.ExistedBefore = $record.ExistedBefore -ceq "true"
+                $plan.OriginalSHA256 = $record.OriginalSHA256
             }
-            $plan.Add([pscustomobject]@{
-                Id = $item.Id; Action = "CarryPriorInstallerOwnership"
-                CreatedByInstaller = [bool]$record.CreatedByInstaller
-                ExistedBefore = [bool]$record.ExistedBefore
-                OriginalSHA256 = [string]$record.OriginalSHA256
-                TargetPath = $target
-            })
-            continue
-        }
-
-        $recognizedCurrentPackage =
-            $item.RecognizedManualUpgrade -and $currentHash -ceq $item.InstalledHash
-        $recognizedPrevious =
-            $item.RecognizedManualUpgrade -and $item.PreviousHashes -ccontains $currentHash
-        if (-not $recognizedCurrentPackage -and -not $recognizedPrevious) {
-            throw "Unknown or modified payload '$($item.RelativePath)' already exists; no files may be changed."
-        }
-
-        $plan.Add([pscustomobject]@{
-            Id = $item.Id
-            Action = if ($item.Shared -and $currentHash -ceq $item.InstalledHash) {
-                "ReuseShared"
+            elseif ($item.RecognizedManualUpgrade -and
+                ($currentHash -ceq $item.InstalledHash -or $currentHash -cin $item.PreviousHashes)) {
+                $plan.Action = "UpgradeRecognizedManual"
+                $plan.CreatedByInstaller = -not $item.Shared
+                $plan.ExistedBefore = $true
+                $plan.OriginalSHA256 = $currentHash
             }
             else {
-                "UpgradeRecognizedManual"
+                throw "Unknown or modified payload '$($item.RelativePath)' already exists; no files may be changed."
             }
-            CreatedByInstaller = -not $item.Shared
-            ExistedBefore = $true
-            OriginalSHA256 = $currentHash
-            TargetPath = $target
-        })
+            $plan.Copy = $currentHash -cne $item.InstalledHash
+        }
+        [pscustomobject]$plan
     }
-    return @($plan)
 }
 
 function New-InstallerOwnershipManifest {
-    param(
-        [Parameter(Mandatory = $true)][string]$ObsRoot,
-        [Parameter(Mandatory = $true)][object[]]$Policy,
-        [Parameter(Mandatory = $true)][object[]]$Plan,
-        [Parameter(Mandatory = $true)][string]$InstalledVersion
-    )
+    param([string]$ObsRoot, $State, [object[]]$Plan, [bool]$Complete = $true)
 
-    $files = for ($index = 0; $index -lt $Policy.Count; $index++) {
+    $metadata = [ordered]@{
+        SchemaVersion = $State.SchemaVersion; InstalledVersion = $State.Version
+        ObsRoot = [IO.Path]::GetFullPath($ObsRoot).TrimEnd('\','/')
+        FileCount = [string]$State.Records.Count
+        Complete = $Complete.ToString().ToLowerInvariant()
+    }
+    if ($State.SchemaVersion -ceq "2") { $metadata.Edition = $State.Edition }
+    $files = for ($index = 0; $index -lt $State.Records.Count; $index++) {
+        $item = $State.Records[$index]
+        $owner = $Plan[$index]
         [pscustomobject]@{
-            Id = $Policy[$index].Id
-            RelativePath = $Policy[$index].RelativePath
-            InstalledVersion = $InstalledVersion
-            InstalledSHA256 = $Policy[$index].InstalledHash
-            CreatedByInstaller = [bool]$Plan[$index].CreatedByInstaller
-            ExistedBefore = [bool]$Plan[$index].ExistedBefore
-            OriginalSHA256 = [string]$Plan[$index].OriginalSHA256
-            Shared = [bool]$Policy[$index].Shared
-            RemoveOnUninstall = [bool]$Policy[$index].RemoveOnUninstall
+            Id = $item.Id; RelativePath = $item.RelativePath; InstalledVersion = $State.Version
+            InstalledSHA256 = $item.InstalledHash
+            CreatedByInstaller = $owner.CreatedByInstaller.ToString().ToLowerInvariant()
+            ExistedBefore = $owner.ExistedBefore.ToString().ToLowerInvariant()
+            OriginalSHA256 = $owner.OriginalSHA256
+            Shared = $item.Shared.ToString().ToLowerInvariant()
+            RemoveOnUninstall = $item.RemoveOnUninstall.ToString().ToLowerInvariant()
         }
     }
-    return [pscustomobject]@{
-        Metadata = [pscustomobject]@{
-            SchemaVersion = "1"; InstalledVersion = $InstalledVersion
-            ObsRoot = [System.IO.Path]::GetFullPath($ObsRoot).TrimEnd('\', '/')
-            FileCount = [string]$Policy.Count; Complete = $true
-        }
-        Files = @($files)
+    [pscustomobject]@{ Metadata = [pscustomobject]$metadata; Files = @($files) }
+}
+
+function Get-InstallerRemovalAction {
+    param($Record, [string]$Path)
+
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return "Absent" }
+    if ((Get-FileHash -LiteralPath $Path).Hash.ToLowerInvariant() -cne $Record.InstalledSHA256) {
+        return "PreserveModified"
+    }
+    if ($Record.CreatedByInstaller -cne "true" -or $Record.RemoveOnUninstall -cne "true") {
+        return "PreservePreExisting"
+    }
+    return "RemoveOwned"
+}
+
+function Get-InstallerOrphanPlan {
+    param([string]$ObsRoot, [object[]]$Policy, [object[]]$States, $Manifest)
+
+    if ($null -eq $Manifest) { return }
+    $validation = Test-InstallerOwnershipManifest -Manifest $Manifest -States $States -ObsRoot $ObsRoot
+    if (-not $validation.Valid) { throw $validation.Reason }
+    $newIds = @($Policy.Id)
+    foreach ($record in $validation.Records) {
+        if ($record.Id -cin $newIds) { continue }
+        $target = Resolve-InstallerTargetPath -ObsRoot $ObsRoot -RelativePath $record.RelativePath
+        [pscustomobject]@{ Id = $record.Id; Action = Get-InstallerRemovalAction $record $target; Path = $target }
     }
 }
 
 function Get-InstallerUninstallPlan {
-    param(
-        [Parameter(Mandatory = $true)][string]$ObsRoot,
-        [Parameter(Mandatory = $true)][object[]]$Policy,
-        [Parameter(Mandatory = $true)][string]$InstalledVersion,
-        [Parameter(Mandatory = $true)]$Manifest
-    )
+    param([string]$ObsRoot, [object[]]$States, $Manifest)
 
-    $validation = Test-InstallerOwnershipManifest -Manifest $Manifest -Policy $Policy `
-        -ObsRoot $ObsRoot -InstalledVersion $InstalledVersion
+    if (-not (Test-ObsInstallationRoot -ObsRoot $ObsRoot)) {
+        return [pscustomobject]@{ Action = "PreserveInvalidRoot" }
+    }
+    $validation = Test-InstallerOwnershipManifest -Manifest $Manifest -States $States -ObsRoot $ObsRoot -Uninstall
     if (-not $validation.Valid) {
-        return @($Policy | ForEach-Object {
-            [pscustomobject]@{
-                Id = $_.Id; Action = "PreserveInvalidManifest"
-                Reason = "Manifest invalid: $($validation.Reason)"
-                Path = Resolve-InstallerTargetPath -ObsRoot $ObsRoot -RelativePath $_.RelativePath
-            }
-        })
+        return [pscustomobject]@{ Action = "PreserveInvalidManifest"; Reason = $validation.Reason }
     }
 
-    $result = for ($index = 0; $index -lt $Policy.Count; $index++) {
-        $item = $Policy[$index]
-        $record = $validation.Records[$index]
-        $target = Resolve-InstallerTargetPath -ObsRoot $ObsRoot -RelativePath $item.RelativePath
-        if (-not (Test-Path -LiteralPath $target -PathType Leaf)) {
-            [pscustomobject]@{ Id = $item.Id; Action = "Absent"; Reason = "Already absent."; Path = $target }
-            continue
-        }
-        $currentHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $target).Hash.ToLowerInvariant()
-        if ($currentHash -cne $item.InstalledHash) {
-            [pscustomobject]@{
-                Id = $item.Id; Action = "PreserveModified"
-                Reason = "Current hash differs from compiled installed hash."; Path = $target
-            }
-        }
-        elseif (-not $record.CreatedByInstaller -or -not $item.RemoveOnUninstall) {
-            [pscustomobject]@{
-                Id = $item.Id; Action = "PreservePreExisting"
-                Reason = "The installer did not create this file."; Path = $target
-            }
-        }
-        else {
-            [pscustomobject]@{
-                Id = $item.Id; Action = "RemoveOwned"
-                Reason = "Compiled identity, installed hash, and ownership agree."; Path = $target
-            }
-        }
+    foreach ($record in $validation.Records) {
+        $target = Resolve-InstallerTargetPath -ObsRoot $ObsRoot -RelativePath $record.RelativePath
+        [pscustomobject]@{ Id = $record.Id; Action = Get-InstallerRemovalAction $record $target; Path = $target }
     }
-    return @($result)
 }
 
 function Assert-ReleaseChecksum {
@@ -621,7 +592,7 @@ function Assert-StagingMatchesZip {
     try {
         $entries = @($archive.Entries | Where-Object { -not [string]::IsNullOrEmpty($_.Name) })
         $entryNames = @($entries | ForEach-Object { $_.FullName.Replace('/', '\') })
-        $stagedFiles = @(Get-ChildItem -LiteralPath $root -Recurse -File)
+        $stagedFiles = @(Get-ChildItem -LiteralPath $root -Recurse -File -Force)
         $stagedNames = @($stagedFiles | ForEach-Object {
             ConvertTo-InstallerRelativePath -Root $root -Path $_.FullName
         })
