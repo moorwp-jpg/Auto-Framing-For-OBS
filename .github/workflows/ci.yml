@@ -16,43 +16,77 @@ concurrency:
 jobs:
   windows-core:
     name: Core Build & Tests (Windows)
-    runs-on: windows-latest
+    runs-on: windows-2025
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Configure, build, and test portable core
+      - name: Display CMake and compiler environment
         shell: pwsh
-        run: ./scripts/verify_repo.ps1 -Clean -SkipFormat
+        run: |
+          cmake --version
+          cmake -E capabilities
+          Get-Command cl -ErrorAction SilentlyContinue | Format-List Source
+      - name: Configure core-only tests
+        shell: pwsh
+        run: cmake -S . -B build_ci_windows -DBUILD_PLUGIN=OFF -DENABLE_TESTS=ON
+      - name: Build core tests
+        shell: pwsh
+        run: cmake --build build_ci_windows --config RelWithDebInfo --parallel
+      - name: Run CTest with JUnit output
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path test-results | Out-Null
+          ctest --test-dir build_ci_windows -C RelWithDebInfo --output-on-failure --output-junit test-results/ctest-windows-junit.xml
+      - name: Upload Windows test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-core-test-results
+          path: |
+            test-results/**
+            build_ci_windows/Testing/Temporary/LastTest.log
+          if-no-files-found: warn
+          retention-days: 7
 
   cpp-format:
     name: C++ Format
-    runs-on: windows-latest
+    runs-on: windows-2025
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install LLVM 22
+      - name: Install pinned clang-format
         shell: pwsh
-        run: winget install --id LLVM.LLVM --exact --version 22.1.3 --accept-package-agreements --accept-source-agreements --disable-interactivity
-      - name: Check formatting
+        run: |
+          winget install --id LLVM.LLVM --exact --version 22.1.3 --accept-package-agreements --accept-source-agreements --disable-interactivity
+      - name: Check C++ formatting
         shell: pwsh
         run: ./scripts/check_format.ps1
 
   powershell-syntax:
     name: PowerShell Syntax
-    runs-on: windows-latest
+    runs-on: windows-2025
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Parse scripts without executing them
+      - name: Parse maintained PowerShell scripts
         shell: pwsh
         run: ./scripts/check_powershell_syntax.ps1
+      - name: Exercise DirectML runtime acquisition validation
+        shell: pwsh
+        run: pwsh -NoProfile -File scripts/test_onnxruntime_directml_acquisition.ps1
+      - name: Exercise pinned artifact integrity
+        shell: pwsh
+        run: pwsh -NoProfile -File scripts/test_artifact_integrity.ps1
 
   installer-policy:
     name: Public Installer Policy
-    runs-on: windows-latest
+    runs-on: windows-2025
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -68,13 +102,99 @@ jobs:
     name: Core Build & Tests (Linux, advisory)
     runs-on: ubuntu-latest
     continue-on-error: true
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Configure
-        run: cmake -S . -B build_linux -DBUILD_PLUGIN=OFF -DENABLE_TESTS=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo
-      - name: Build
-        run: cmake --build build_linux --config RelWithDebInfo
-      - name: Test
-        run: ctest --test-dir build_linux -C RelWithDebInfo --output-on-failure
+      - name: Configure core-only tests
+        run: cmake -S . -B build_ci_linux -DBUILD_PLUGIN=OFF -DENABLE_TESTS=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo
+      - name: Build core tests
+        run: cmake --build build_ci_linux --parallel
+      - name: Run CTest with JUnit output
+        run: |
+          mkdir -p test-results
+          ctest --test-dir build_ci_linux --output-on-failure --output-junit test-results/ctest-linux-junit.xml
+      - name: Upload Linux test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-core-test-results
+          path: |
+            test-results/**
+            build_ci_linux/Testing/Temporary/LastTest.log
+          if-no-files-found: warn
+          retention-days: 7
+
+  core-sanitizers-asan-ubsan:
+    name: Core Sanitizers (Linux, ASan+UBSan)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Display Clang version
+        run: clang++-18 --version
+      - name: Configure core-only tests with ASan+UBSan
+        run: |
+          cmake -S . -B build_asan -DBUILD_PLUGIN=OFF -DENABLE_TESTS=ON \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18 \
+            -DOBS_AUTO_FRAMING_TEST_TIMEOUT_SCALE=4 \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+      - name: Build core tests
+        run: cmake --build build_asan --parallel
+      - name: Run CTest with JUnit output
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1:strict_string_checks=1:detect_stack_use_after_return=1:check_initialization_order=1
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+        run: |
+          mkdir -p test-results
+          ctest --test-dir build_asan --output-on-failure --output-junit test-results/ctest-linux-asan-ubsan-junit.xml
+      - name: Upload ASan+UBSan test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-asan-ubsan-core-test-results
+          path: |
+            test-results/**
+            build_asan/Testing/Temporary/LastTest.log
+          if-no-files-found: warn
+          retention-days: 7
+
+  core-sanitizers-tsan:
+    name: Core Sanitizers (Linux, TSan)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Display Clang version
+        run: clang++-18 --version
+      - name: Configure core-only tests with TSan
+        run: |
+          cmake -S . -B build_tsan -DBUILD_PLUGIN=OFF -DENABLE_TESTS=ON \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18 \
+            -DOBS_AUTO_FRAMING_TEST_TIMEOUT_SCALE=4 \
+            -DCMAKE_CXX_FLAGS="-fsanitize=thread -fno-omit-frame-pointer" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=thread -fno-omit-frame-pointer"
+      - name: Build core tests
+        run: cmake --build build_tsan --parallel
+      - name: Run CTest with JUnit output
+        env:
+          TSAN_OPTIONS: halt_on_error=1:second_deadlock_stack=1:history_size=7
+        run: |
+          mkdir -p test-results
+          ctest --test-dir build_tsan --output-on-failure --output-junit test-results/ctest-linux-tsan-junit.xml
+      - name: Upload TSan test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-tsan-core-test-results
+          path: |
+            test-results/**
+            build_tsan/Testing/Temporary/LastTest.log
+          if-no-files-found: warn
+          retention-days: 7

@@ -6,6 +6,7 @@ third_party/onnxruntime/
 third_party/obs/
 third_party/_downloads/
 data/models/*.onnx
+data/models/*.pt
 *.user
 *.suo
 *.VC.db
