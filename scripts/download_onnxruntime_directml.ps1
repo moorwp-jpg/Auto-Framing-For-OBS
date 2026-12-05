@@ -105,6 +105,24 @@ try {
     $fileEntries.Add((New-VerifiedRuntimeFileEntry -Source $directMlDll -RelativePath "lib/DirectML.dll" `
             -Description "$directMlPackageName $directMlVersion win-x64 DirectML.dll"))
 
+
+    foreach ($fileName in @("LICENSE", "ThirdPartyNotices.txt")) {
+        $file = @{
+            Source = (Join-Path $extractRoot $fileName)
+            RelativePath = $fileName
+            Description = "$packageName $Version $fileName"
+        }
+        $fileEntries.Add((New-VerifiedRuntimeFileEntry @file))
+    }
+    foreach ($fileName in @("LICENSE.txt", "LICENSE-CODE.txt", "ThirdPartyNotices.txt")) {
+        $file = @{
+            Source = (Join-Path $directMlExtractRoot $fileName)
+            RelativePath = "directml/$fileName"
+            Description = "$directMlPackageName $directMlVersion $fileName"
+        }
+        $fileEntries.Add((New-VerifiedRuntimeFileEntry @file))
+    }
+
     $matching = $true
     foreach ($entry in $fileEntries) {
         $installed = Join-Path $destinationPath $entry.RelativePath
@@ -127,7 +145,12 @@ try {
         "lib/onnxruntime.lib",
         "lib/onnxruntime.dll",
         "lib/onnxruntime_providers_shared.dll",
-        "lib/DirectML.dll"
+        "lib/DirectML.dll",
+        "LICENSE",
+        "ThirdPartyNotices.txt",
+        "directml/LICENSE.txt",
+        "directml/LICENSE-CODE.txt",
+        "directml/ThirdPartyNotices.txt"
     )
     foreach ($relativePath in $requiredInstalledFiles) {
         [void](Resolve-RequiredPath -Path (Join-Path $destinationPath $relativePath) -Description "Installed DirectML runtime file")
