@@ -1,3 +1,4 @@
+#Requires -Version 7.0
 <#
 .SYNOPSIS
 Validates the four public Windows release assets and optionally creates a GitHub prerelease.

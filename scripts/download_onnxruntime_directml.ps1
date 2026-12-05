@@ -1,3 +1,4 @@
+#Requires -Version 7.0
 param(
     [string]$Version = "1.24.4",
     [string]$Destination = "third_party/onnxruntime"

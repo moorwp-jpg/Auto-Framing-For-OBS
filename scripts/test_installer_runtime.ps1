@@ -1,3 +1,4 @@
+#Requires -Version 7.0
 [CmdletBinding()]
 param(
     [string]$InstallerPath = "out/release/obs-auto-framing-v0.2.0-windows-x64-installer.exe",

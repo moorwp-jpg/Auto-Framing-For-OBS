@@ -1,3 +1,4 @@
+#Requires -Version 7.0
 <#
 .SYNOPSIS
 Creates an OBS-compatible Windows x64 release zip for obs-auto-framing.
