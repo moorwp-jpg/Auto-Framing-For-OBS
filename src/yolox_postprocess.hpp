@@ -29,8 +29,10 @@ YoloXClassFilterResult evaluate_yolox_person_class_scores(const float* row, size
                                                           const YoloXPostprocessConfig& config);
 
 std::vector<Detection> postprocess_yolox_person_detections(const float* output, size_t rows, size_t features,
-                                                           int input_width, int input_height,
-                                                           const LetterboxInfo& letterbox, const Size& source_size,
-                                                           const YoloXPostprocessConfig& config);
+                                                           size_t output_element_count, int input_width,
+                                                           int input_height, const LetterboxInfo& letterbox,
+                                                           const Size& source_size,
+                                                           const YoloXPostprocessConfig& config,
+                                                           const WorkerCancellationCoordinator* cancellation = nullptr);
 
 } // namespace autoframing

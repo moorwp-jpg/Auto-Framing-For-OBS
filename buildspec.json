@@ -19,7 +19,11 @@
   },
   "name": "obs-auto-framing",
   "displayName": "Auto Framing For OBS",
-  "version": "0.2.0",
+  "version": "0.3.0",
+  "versionSuffix": "",
   "releaseChannel": "Preview",
+  "buildLabel": "",
+  "buildPhase": "",
+  "buildVisibility": "public",
   "author": "Auto Framing For OBS contributors"
 }

@@ -1,6 +1,8 @@
 #pragma once
 
 #include "detector.hpp"
+#include "inference_provider.hpp"
+#include "settings.hpp"
 
 #include <memory>
 #include <string>
@@ -9,6 +11,10 @@ namespace autoframing {
 
 struct OnnxPersonDetectorConfig {
     std::string model_path;
+    ModelFamily model_family = ModelFamily::YoloX;
+    std::string model_variant;
+    OnnxExecutionProvider execution_provider = OnnxExecutionProvider::Cpu;
+    int device_id = 0;
     float score_floor = 0.30f;
     float nms_threshold = 0.45f;
     float min_person_class_score = 0.25f;
@@ -26,7 +32,7 @@ class OnnxPersonDetector final : public PersonDetector {
 
     bool ready() const;
     const std::string& error() const;
-    std::vector<Detection> detect(const Frame& frame) override;
+    std::vector<Detection> detect(const Frame& frame, WorkerCancellationCoordinator* cancellation = nullptr) override;
 
   private:
     struct Impl;

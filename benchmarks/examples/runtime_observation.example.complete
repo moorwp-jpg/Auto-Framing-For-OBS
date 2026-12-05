@@ -1,0 +1,2 @@
+schema_version,session_id,final_enqueued_total,final_written_total,final_dropped_total,final_error_total,final_sample_sequence
+1,synthetic-session,2,2,1,0,2

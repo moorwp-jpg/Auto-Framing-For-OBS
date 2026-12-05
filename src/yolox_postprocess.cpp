@@ -1,5 +1,7 @@
 #include "yolox_postprocess.hpp"
 
+#include "onnx_tensor_contract.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -9,10 +11,30 @@ namespace {
 
 constexpr int person_class_id = 0;
 
+bool cancelled(const WorkerCancellationCoordinator* cancellation) noexcept {
+    return cancellation != nullptr && cancellation->stop_requested();
+}
+
 struct Candidate {
     Rect box;
     float score = 0.0f;
 };
+
+bool row_is_finite(const float* row, size_t features) {
+    if (row == nullptr) {
+        return false;
+    }
+    for (size_t column = 0; column < features; ++column) {
+        if (!std::isfinite(row[column])) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool valid_candidate(const Candidate& candidate) {
+    return candidate.box.finite() && candidate.box.valid() && std::isfinite(candidate.score);
+}
 
 std::vector<std::pair<int, int>> yolox_grids_for_shape(size_t rows, int input_width, int input_height,
                                                        std::vector<int>& strides) {
@@ -48,6 +70,9 @@ bool output_looks_already_decoded(const float* output, size_t rows, size_t featu
 
     for (size_t sample = 0; sample < sample_count; ++sample) {
         const float* row = output + std::min(rows - 1, sample * step) * features;
+        if (!row_is_finite(row, features)) {
+            continue;
+        }
         if (row[0] > wide_x || row[1] > tall_y || row[2] > wide_box || row[3] > tall_box) {
             return true;
         }
@@ -79,7 +104,11 @@ Rect decode_yolox_box(const float* row, size_t row_index, size_t rows, int input
     return make_centered_rect(center_x, center_y, width, height);
 }
 
-std::vector<Detection> nms(std::vector<Candidate> candidates, float nms_threshold) {
+std::vector<Detection> nms(std::vector<Candidate> candidates, float nms_threshold,
+                           const WorkerCancellationCoordinator* cancellation) {
+    candidates.erase(std::remove_if(candidates.begin(), candidates.end(),
+                                    [](const Candidate& candidate) { return !valid_candidate(candidate); }),
+                     candidates.end());
     std::sort(candidates.begin(), candidates.end(),
               [](const Candidate& a, const Candidate& b) { return a.score > b.score; });
 
@@ -87,7 +116,9 @@ std::vector<Detection> nms(std::vector<Candidate> candidates, float nms_threshol
     std::vector<bool> suppressed(candidates.size(), false);
 
     for (size_t i = 0; i < candidates.size(); ++i) {
-        if (suppressed[i] || !candidates[i].box.valid()) {
+        if (cancelled(cancellation))
+            return {};
+        if (suppressed[i]) {
             continue;
         }
 
@@ -98,6 +129,8 @@ std::vector<Detection> nms(std::vector<Candidate> candidates, float nms_threshol
         detections.push_back(detection);
 
         for (size_t j = i + 1; j < candidates.size(); ++j) {
+            if ((j & 63U) == 0U && cancelled(cancellation))
+                return {};
             if (!suppressed[j] && intersection_over_union(candidates[i].box, candidates[j].box) > nms_threshold) {
                 suppressed[j] = true;
             }
@@ -116,9 +149,16 @@ YoloXClassFilterResult evaluate_yolox_person_class_scores(const float* row, size
         return result;
     }
 
+    if (!row_is_finite(row, features)) {
+        return result;
+    }
+
     result.objectness = row[4];
     result.person_class_score = row[5 + person_class_id];
     result.combined_score = result.objectness * result.person_class_score;
+    if (!std::isfinite(result.combined_score)) {
+        return result;
+    }
 
     for (size_t class_index = 0; class_index + 5 < features; ++class_index) {
         const float class_score = row[5 + class_index];
@@ -141,10 +181,13 @@ YoloXClassFilterResult evaluate_yolox_person_class_scores(const float* row, size
 }
 
 std::vector<Detection> postprocess_yolox_person_detections(const float* output, size_t rows, size_t features,
-                                                           int input_width, int input_height,
-                                                           const LetterboxInfo& letterbox, const Size& source_size,
-                                                           const YoloXPostprocessConfig& config) {
-    if (output == nullptr || features < 6 || rows == 0 || input_width <= 0 || input_height <= 0) {
+                                                           size_t output_element_count, int input_width,
+                                                           int input_height, const LetterboxInfo& letterbox,
+                                                           const Size& source_size,
+                                                           const YoloXPostprocessConfig& config,
+                                                           const WorkerCancellationCoordinator* cancellation) {
+    const TensorContractResult contract = validate_yolox_parser_buffer(rows, features, output_element_count);
+    if (output == nullptr || !contract.accepted || input_width <= 0 || input_height <= 0) {
         return {};
     }
 
@@ -156,7 +199,12 @@ std::vector<Detection> postprocess_yolox_person_detections(const float* output, 
     candidates.reserve(rows);
 
     for (size_t i = 0; i < rows; ++i) {
+        if ((i & 63U) == 0U && cancelled(cancellation))
+            return {};
         const float* row = output + i * features;
+        if (!row_is_finite(row, features)) {
+            continue;
+        }
         const YoloXClassFilterResult class_result = evaluate_yolox_person_class_scores(row, features, config);
         if (!class_result.accepted) {
             continue;
@@ -164,12 +212,12 @@ std::vector<Detection> postprocess_yolox_person_detections(const float* output, 
 
         Rect box = decode_yolox_box(row, i, rows, input_width, input_height, grids, strides, already_decoded);
         box = map_letterboxed_model_box_to_source(box, letterbox, source_size);
-        if (box.valid()) {
+        if (box.finite() && box.valid() && std::isfinite(class_result.combined_score)) {
             candidates.push_back({box, class_result.combined_score});
         }
     }
 
-    return nms(std::move(candidates), config.nms_threshold);
+    return nms(std::move(candidates), config.nms_threshold, cancellation);
 }
 
 } // namespace autoframing
