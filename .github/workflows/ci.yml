@@ -97,6 +97,12 @@ jobs:
       - name: Test release publisher safety policy
         shell: pwsh
         run: ./scripts/test_publish_release_policy.ps1
+      - name: Test public release naming
+        shell: pwsh
+        run: ./scripts/test_release_naming.ps1
+      - name: Test public release zip policy
+        shell: pwsh
+        run: ./scripts/test_package_policy.ps1
 
   linux-core:
     name: Core Build & Tests (Linux, advisory)

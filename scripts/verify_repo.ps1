@@ -98,6 +98,8 @@ $formatScript = Join-Path $PSScriptRoot "check_format.ps1"
 $powerShellSyntaxScript = Join-Path $PSScriptRoot "check_powershell_syntax.ps1"
 $directMlAcquisitionTestScript = Join-Path $PSScriptRoot "test_onnxruntime_directml_acquisition.ps1"
 $artifactIntegrityTestScript = Join-Path $PSScriptRoot "test_artifact_integrity.ps1"
+$releaseNamingTestScript = Join-Path $PSScriptRoot "test_release_naming.ps1"
+$packagePolicyTestScript = Join-Path $PSScriptRoot "test_package_policy.ps1"
 $installerPolicyTestScript = Join-Path $PSScriptRoot "test_installer_policy.ps1"
 $publishReleasePolicyTestScript = Join-Path $PSScriptRoot "test_publish_release_policy.ps1"
 $cleanProjectShell = Join-Path $PSScriptRoot "start_clean_project_shell.ps1"
@@ -219,12 +221,16 @@ try {
     if ($SkipScriptTests) {
         Add-SkippedStage -Name "DirectML runtime acquisition" -Detail "-SkipScriptTests requested"
         Add-SkippedStage -Name "Artifact integrity" -Detail "-SkipScriptTests requested"
+        Add-SkippedStage -Name "Release naming" -Detail "-SkipScriptTests requested"
+        Add-SkippedStage -Name "Package policy" -Detail "-SkipScriptTests requested"
         Add-SkippedStage -Name "Installer policy" -Detail "-SkipScriptTests requested"
         Add-SkippedStage -Name "Publish-release policy" -Detail "-SkipScriptTests requested"
     }
     else {
         [void](Invoke-VerificationStage -Name "DirectML runtime acquisition" -Action { & $directMlAcquisitionTestScript | Out-Host })
         [void](Invoke-VerificationStage -Name "Artifact integrity" -Action { & $artifactIntegrityTestScript | Out-Host })
+        [void](Invoke-VerificationStage -Name "Release naming" -Action { & $releaseNamingTestScript | Out-Host })
+        [void](Invoke-VerificationStage -Name "Package policy" -Action { & $packagePolicyTestScript | Out-Host })
         [void](Invoke-VerificationStage -Name "Installer policy" -Action { & $installerPolicyTestScript | Out-Host })
         [void](Invoke-VerificationStage -Name "Publish-release policy" -Action { & $publishReleasePolicyTestScript | Out-Host })
     }
