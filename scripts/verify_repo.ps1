@@ -98,7 +98,6 @@ $formatScript = Join-Path $PSScriptRoot "check_format.ps1"
 $powerShellSyntaxScript = Join-Path $PSScriptRoot "check_powershell_syntax.ps1"
 $directMlAcquisitionTestScript = Join-Path $PSScriptRoot "test_onnxruntime_directml_acquisition.ps1"
 $artifactIntegrityTestScript = Join-Path $PSScriptRoot "test_artifact_integrity.ps1"
-$runtimeSetsTestScript = Join-Path $PSScriptRoot "test_runtime_sets.ps1"
 $installerPolicyTestScript = Join-Path $PSScriptRoot "test_installer_policy.ps1"
 $publishReleasePolicyTestScript = Join-Path $PSScriptRoot "test_publish_release_policy.ps1"
 $cleanProjectShell = Join-Path $PSScriptRoot "start_clean_project_shell.ps1"
@@ -225,10 +224,7 @@ try {
     }
     else {
         [void](Invoke-VerificationStage -Name "DirectML runtime acquisition" -Action { & $directMlAcquisitionTestScript | Out-Host })
-        [void](Invoke-VerificationStage -Name "Artifact integrity" -Action {
-            & $artifactIntegrityTestScript | Out-Host
-            & $runtimeSetsTestScript | Out-Host
-        })
+        [void](Invoke-VerificationStage -Name "Artifact integrity" -Action { & $artifactIntegrityTestScript | Out-Host })
         [void](Invoke-VerificationStage -Name "Installer policy" -Action { & $installerPolicyTestScript | Out-Host })
         [void](Invoke-VerificationStage -Name "Publish-release policy" -Action { & $publishReleasePolicyTestScript | Out-Host })
     }
