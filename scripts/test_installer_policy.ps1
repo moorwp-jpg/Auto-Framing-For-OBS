@@ -232,7 +232,11 @@ try {
         Assert-Equal @($plan | Where-Object Action -CEQ "InstallNew").Count ($state.Records.Count - 11) "Legacy installer gains selected files"
         foreach ($version in "0.1.1", "0.2.0") {
             $manualRoot = New-ObsFixture "manual $version to $($state.Edition)"
-            $expectedItems = @($descriptor.cpu | Where-Object { $version -cin $_.releaseHashes.version })
+            $publishedItems = @($descriptor.cpu | Where-Object { $version -cin $_.releaseHashes.version })
+            $expectedItems = @($publishedItems | Where-Object { $_.stagingPath -ceq $_.relativePath })
+            foreach ($item in $publishedItems | Where-Object { $_.stagingPath -cne $_.relativePath }) {
+                Write-FixtureFile (Join-Path $manualRoot $item.stagingPath) "manual $version $($item.id)"
+            }
             $fixturePolicy = @(foreach ($item in $state.Records) {
                 $copy = $item.PSObject.Copy()
                 if ($item.Id -cin $expectedItems.id) {

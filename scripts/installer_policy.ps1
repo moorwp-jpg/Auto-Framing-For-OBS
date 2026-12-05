@@ -413,7 +413,7 @@ function Test-InstallerOwnershipManifest {
     if ($metadata.FileCount -cne [string]$state.Records.Count -or @($Manifest.Files).Count -ne $state.Records.Count) {
         return Invalid "FileCount does not match the compiled payload count"
     }
-    if ($metadata.Complete -cne "true") { return Invalid "Complete is missing or is not exactly true" }
+    if ($metadata.Complete -isnot [string] -or $metadata.Complete -cne "true") { return Invalid "Complete is missing or is not exactly true" }
     try {
         $rootMatches = [IO.Path]::GetFullPath($metadata.ObsRoot).TrimEnd('\','/') -ieq [IO.Path]::GetFullPath($ObsRoot).TrimEnd('\','/')
     }
@@ -429,7 +429,7 @@ function Test-InstallerOwnershipManifest {
         if ($record.InstalledVersion -cne $state.Version) { return Invalid "$section installed version is invalid" }
         if ($record.InstalledSHA256 -cne $expected.InstalledHash) { return Invalid "$section hash differs from the compiled payload hash" }
         foreach ($field in "CreatedByInstaller", "ExistedBefore", "Shared", "RemoveOnUninstall") {
-            if ($record.$field -cnotin @("true", "false")) { return Invalid "$section $field is not a valid Boolean" }
+            if ($record.$field -isnot [string] -or $record.$field -cnotin @("true", "false")) { return Invalid "$section $field is not a valid Boolean" }
             if ($field -ceq "Shared" -and (($record.Shared -ceq "true") -ne $expected.Shared)) {
                 return Invalid "$section shared classification differs from compiled policy"
             }
@@ -539,7 +539,11 @@ function Get-InstallerOrphanPlan {
     foreach ($record in $validation.Records) {
         if ($record.Id -cin $newIds) { continue }
         $target = Resolve-InstallerTargetPath -ObsRoot $ObsRoot -RelativePath $record.RelativePath
-        [pscustomobject]@{ Id = $record.Id; Action = Get-InstallerRemovalAction $record $target; Path = $target }
+        $action = if ((Test-Path -LiteralPath $target -PathType Leaf) -and $record.CreatedByInstaller -cne "true") {
+            "PreservePreExisting"
+        }
+        else { Get-InstallerRemovalAction $record $target }
+        [pscustomobject]@{ Id = $record.Id; Action = $action; Path = $target }
     }
 }
 
@@ -556,7 +560,11 @@ function Get-InstallerUninstallPlan {
 
     foreach ($record in $validation.Records) {
         $target = Resolve-InstallerTargetPath -ObsRoot $ObsRoot -RelativePath $record.RelativePath
-        [pscustomobject]@{ Id = $record.Id; Action = Get-InstallerRemovalAction $record $target; Path = $target }
+        $action = if ((Test-Path -LiteralPath $target -PathType Leaf) -and $record.CreatedByInstaller -cne "true") {
+            "PreservePreExisting"
+        }
+        else { Get-InstallerRemovalAction $record $target }
+        [pscustomobject]@{ Id = $record.Id; Action = $action; Path = $target }
     }
 }
 

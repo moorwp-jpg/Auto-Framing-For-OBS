@@ -77,6 +77,12 @@ function Get-FileDigest([string]$Path) {
     (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
 }
 
+function Get-BytesDigest([byte[]]$Bytes) {
+    $stream = [IO.MemoryStream]::new($Bytes)
+    try { (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash.ToLowerInvariant() }
+    finally { $stream.Dispose() }
+}
+
 function Test-PayloadPath([string]$RelativePath) {
     if ($RelativePath.StartsWith("$pluginData\", [StringComparison]::OrdinalIgnoreCase)) {
         return -not $RelativePath.StartsWith("$installerDir\", [StringComparison]::OrdinalIgnoreCase)
@@ -271,7 +277,7 @@ function Invoke-MatrixStep($Step, $Scenario, [int]$Index, [Collections.IDictiona
                 $relative = "obs-plugins\64bit\obs-auto-framing.dll"
                 $text = [Text.Encoding]::ASCII.GetBytes("arbitrary DLL fixture")
                 [IO.File]::WriteAllBytes((Resolve-InstallerTargetPath $root $relative), $text)
-                $expected[$relative] = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($text)).ToLowerInvariant()
+                $expected[$relative] = Get-BytesDigest $text
             }
             '^modify-file$' {
                 $target = Resolve-InstallerTargetPath $root $Step.target
@@ -279,7 +285,7 @@ function Invoke-MatrixStep($Step, $Scenario, [int]$Index, [Collections.IDictiona
                 $priorBytes = [IO.File]::ReadAllBytes($target)
                 $bytes = [byte[]]($priorBytes + $extra)
                 [IO.File]::WriteAllBytes($target, $bytes)
-                $expected[$Step.target] = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
+                $expected[$Step.target] = Get-BytesDigest $bytes
             }
             '^manifest-' {
                 $path = Join-Path $root "$installerDir\install-manifest.ini"
