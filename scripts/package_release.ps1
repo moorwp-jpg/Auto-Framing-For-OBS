@@ -4,8 +4,7 @@ Creates an OBS-compatible Windows x64 release zip for obs-auto-framing.
 
 .DESCRIPTION
 The package is assembled from explicit runtime files only. By default it bundles
-YOLOX-Tiny, the recommended CPU model. Use -IncludeNano for a lightweight
-fallback model or -IncludeSmall for the larger YOLOX-S model.
+YOLOX-Tiny. IncludeDirectML selects the DirectML build and its runtime files.
 #>
 param(
     [ValidateSet("Debug", "Release", "RelWithDebInfo", "MinSizeRel")]
@@ -19,6 +18,8 @@ param(
 
     [switch]$IncludeSmall,
 
+    [switch]$IncludeDirectML,
+
     [switch]$NoChecksum,
 
     [ValidateSet("None", "Pt", "NestedZip", "Pdb", "UnexpectedModel", "SourceFile")]
@@ -28,6 +29,10 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+
+. (Join-Path $PSScriptRoot "release_naming_common.ps1")
+
+. (Join-Path $PSScriptRoot "artifact_integrity_common.ps1")
 
 function ConvertTo-ProjectPath {
     param(
@@ -51,7 +56,7 @@ function Resolve-RequiredPath {
         [string]$Description
     )
 
-    if (-not (Test-Path -LiteralPath $Path)) {
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
         throw "$Description not found: $Path"
     }
 
@@ -152,7 +157,7 @@ function Validate-StagedFiles {
     }
 
     $expectedNormalized = @($ExpectedRelativePaths | ForEach-Object { $_.Replace('\', '/') })
-    $stagedFiles = @(Get-ChildItem -LiteralPath $Root -Recurse -File)
+    $stagedFiles = @(Get-ChildItem -LiteralPath $Root -Recurse -File -Force)
     $unexpectedFiles = @($stagedFiles | Where-Object {
         $relative = (Format-RelativePathForDisplay -Root $Root -Path $_.FullName).Replace('\', '/')
         $expectedNormalized -notcontains $relative
@@ -165,10 +170,7 @@ function Validate-StagedFiles {
         throw "Package validation failed; unexpected files entered the release staging area: $($relativeUnexpectedFiles -join ', ')"
     }
 
-    $blockedExtensions = @(
-        ".exe", ".pdb", ".ilk", ".exp", ".lib", ".obj", ".iobj", ".ipdb",
-        ".pt", ".zip", ".sha256"
-    )
+    $blockedExtensions = @(".exe", ".pdb", ".ilk", ".exp", ".lib", ".obj", ".iobj", ".ipdb", ".pt", ".zip", ".sha256")
     $blockedFiles = @($stagedFiles |
         Where-Object { $blockedExtensions -contains $_.Extension.ToLowerInvariant() })
 
@@ -224,25 +226,40 @@ function Validate-ZipEntries {
 
     $archive = [System.IO.Compression.ZipFile]::OpenRead($ZipPath)
     try {
-        $entryNames = @($archive.Entries | ForEach-Object { $_.FullName.Replace('\', '/') })
-        foreach ($relativePath in $ExpectedRelativePaths) {
-            $expected = $relativePath.Replace('\', '/')
-            if ($entryNames -notcontains $expected) {
-                throw "Package validation failed; zip is missing expected entry: $expected"
+        $expectedEntries = @($ExpectedRelativePaths | ForEach-Object { $_.Replace('\', '/') })
+        $parentEntries = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+        foreach ($entry in $expectedEntries) {
+            $directory = [IO.Path]::GetDirectoryName($entry)
+            while ($directory) {
+                [void]$parentEntries.Add($directory.Replace('\', '/') + '/')
+                $directory = [IO.Path]::GetDirectoryName($directory)
             }
         }
 
-        $expectedEntries = @($ExpectedRelativePaths | ForEach-Object { $_.Replace('\', '/') })
-        $fileEntries = @($archive.Entries | Where-Object { -not [string]::IsNullOrEmpty($_.Name) })
-        $unexpectedEntries = @($fileEntries | Where-Object { $expectedEntries -notcontains $_.FullName.Replace('\', '/') })
-        if ($unexpectedEntries.Count -gt 0) {
-            throw "Package validation failed; zip contains unexpected files: $($unexpectedEntries.FullName -join ', ')"
+        $entryNames = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+        foreach ($entry in $archive.Entries) {
+            $name = $entry.FullName
+            if (-not $entryNames.Add($name)) {
+                throw "Package validation failed; zip contains a duplicate entry: $name"
+            }
+            if ($name.EndsWith('/')) {
+                if (-not $parentEntries.Contains($name)) {
+                    throw "Package validation failed; zip contains an unexpected directory: $name"
+                }
+            }
+            elseif ($name -cnotin $expectedEntries) {
+                throw "Package validation failed; zip contains an unexpected file: $name"
+            }
         }
 
-        $blockedExtensions = @(
-            ".exe", ".pdb", ".ilk", ".exp", ".lib", ".obj", ".iobj", ".ipdb",
-            ".pt", ".zip", ".sha256"
-        )
+        foreach ($expected in $expectedEntries) {
+            if (-not $entryNames.Contains($expected)) {
+                throw "Package validation failed; zip is missing expected entry: $expected"
+            }
+        }
+        $fileEntries = @($archive.Entries | Where-Object { -not [string]::IsNullOrEmpty($_.Name) })
+
+        $blockedExtensions = @(".exe", ".pdb", ".ilk", ".exp", ".lib", ".obj", ".iobj", ".ipdb", ".pt", ".zip", ".sha256")
         $blockedEntries = @($fileEntries | Where-Object {
             $extension = [System.IO.Path]::GetExtension($_.FullName).ToLowerInvariant()
             $blockedExtensions -contains $extension
@@ -297,6 +314,10 @@ if ([string]::IsNullOrWhiteSpace($pluginName)) {
 if ([string]::IsNullOrWhiteSpace($version)) {
     throw "Build metadata is missing version."
 }
+if ($pluginName -in @(".", "..")) {
+    throw "Build metadata name must be a single directory name."
+}
+$packageName = Get-ReleasePackageName -PluginName $pluginName -Version $version -IncludeDirectML:$IncludeDirectML
 
 $buildRoot = ConvertTo-ProjectPath -Path $BuildDir
 
@@ -316,12 +337,50 @@ if (-not $PSBoundParameters.ContainsKey("BuildConfig") -or [string]::IsNullOrWhi
 $buildOutputDir = Find-BuildOutputDir -BuildRoot $buildRoot -Config $BuildConfig -PluginName $pluginName
 $pluginDll = Resolve-RequiredPath -Path (Join-Path $buildOutputDir "$pluginName.dll") -Description "Plugin DLL"
 
-$onnxRuntimeDllCandidate = Join-Path $buildOutputDir "onnxruntime.dll"
-if (Test-Path -LiteralPath $onnxRuntimeDllCandidate) {
-    $onnxRuntimeDll = (Resolve-Path -LiteralPath $onnxRuntimeDllCandidate).Path
+$cachePath = Resolve-RequiredPath -Path (Join-Path $buildRoot "CMakeCache.txt") -Description "CMakeCache.txt"
+$runtimeRootLines = @(Get-Content -LiteralPath $cachePath | Where-Object { $_ -cmatch '^ONNXRUNTIME_ROOT:[^=]+=' })
+if ($runtimeRootLines.Count -ne 1) {
+    throw "CMakeCache.txt must contain exactly one ONNXRUNTIME_ROOT entry: $cachePath"
 }
-else {
-    $onnxRuntimeDll = Resolve-RequiredPath -Path (Join-Path $ProjectRoot "third_party\onnxruntime\lib\onnxruntime.dll") -Description "ONNX Runtime DLL"
+$runtimeRoot = ($runtimeRootLines[0] -split '=', 2)[1]
+if ([string]::IsNullOrWhiteSpace($runtimeRoot)) {
+    throw "ONNXRUNTIME_ROOT must name an existing directory in $cachePath"
+}
+$runtimeRoot = [IO.Path]::GetFullPath($runtimeRoot, $buildRoot)
+if (-not (Test-Path -LiteralPath $runtimeRoot -PathType Container)) {
+    throw "ONNXRUNTIME_ROOT directory not found: $runtimeRoot"
+}
+
+$runtimeDllNames = @("onnxruntime.dll")
+$runtimeVariant = "CPU"
+if ($IncludeDirectML) {
+    $runtimeVariant = "DirectML"
+    $runtimeDllNames += @("DirectML.dll", "onnxruntime_providers_shared.dll")
+}
+$runtimeDlls = [ordered]@{}
+foreach ($fileName in $runtimeDllNames) {
+    $buildDll = Resolve-RequiredPath -Path (Join-Path $buildOutputDir $fileName) -Description "$runtimeVariant runtime set DLL $fileName"
+    $rootDll = Join-Path $runtimeRoot "lib/$fileName"
+    if (-not (Test-Path -LiteralPath $rootDll -PathType Leaf) -or
+        (Get-FileHash -LiteralPath $buildDll).Hash -cne (Get-FileHash -LiteralPath $rootDll).Hash) {
+        throw "Build output $fileName does not match the runtime root file: $rootDll"
+    }
+    $runtimeDlls[$fileName] = $buildDll
+}
+
+$licenseSources = [ordered]@{
+    "onnxruntime/LICENSE" = "LICENSE"
+    "onnxruntime/ThirdPartyNotices.txt" = "ThirdPartyNotices.txt"
+}
+if ($IncludeDirectML) {
+    foreach ($fileName in @("LICENSE.txt", "LICENSE-CODE.txt", "ThirdPartyNotices.txt")) {
+        $licenseSources["directml/$fileName"] = "directml/$fileName"
+    }
+}
+$runtimeLicenses = [ordered]@{}
+foreach ($licensePath in $licenseSources.Keys) {
+    $sourcePath = $licenseSources[$licensePath]
+    $runtimeLicenses[$licensePath] = Resolve-RequiredPath -Path (Join-Path $runtimeRoot $sourcePath) -Description "Runtime license $sourcePath"
 }
 
 $cropEffect = Resolve-RequiredPath -Path (Join-Path $ProjectRoot "data\effects\crop.effect") -Description "Crop effect"
@@ -340,7 +399,6 @@ if ($IncludeNano) {
 if ($IncludeSmall) {
     $modelNames += "yolox_s.onnx"
 }
-
 $modelFiles = @{}
 foreach ($modelName in $modelNames) {
     $modelFiles[$modelName] = Resolve-RequiredPath -Path (Join-Path $ProjectRoot "data\models\$modelName") -Description "Model file"
@@ -350,13 +408,20 @@ $outputDirPath = ConvertTo-ProjectPath -Path $OutputDir
 New-Item -ItemType Directory -Force -Path $outputDirPath | Out-Null
 $outputDirResolved = (Resolve-Path -LiteralPath $outputDirPath).Path
 
-$packageName = "$pluginName-v$version-windows-x64"
 $zipPath = Join-Path $outputDirResolved "$packageName.zip"
 $checksumPath = "$zipPath.sha256"
-$script:StagingRoot = Join-Path $outputDirResolved "staging"
+$stagingParent = Join-Path $outputDirResolved "staging"
+$script:StagingRoot = Join-Path $stagingParent $packageName
 
 if (-not (Test-IsUnderPath -ChildPath $StagingRoot -ParentPath $outputDirResolved)) {
     throw "Refusing to stage outside the output directory: $StagingRoot"
+}
+
+foreach ($path in @($outputDirResolved, $stagingParent, $StagingRoot)) {
+    $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+    if ($null -ne $item -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+        throw "Refusing to stage through a reparse point: $path"
+    }
 }
 
 if (Test-Path -LiteralPath $StagingRoot) {
@@ -366,7 +431,6 @@ New-Item -ItemType Directory -Force -Path $StagingRoot | Out-Null
 
 $expectedLayout = @(
     "obs-plugins\64bit\$pluginName.dll",
-    "obs-plugins\64bit\onnxruntime.dll",
     "data\obs-plugins\$pluginName\effects\crop.effect",
     "data\obs-plugins\$pluginName\locale\en-US.ini",
     "data\obs-plugins\$pluginName\models\yolox_tiny.onnx",
@@ -379,7 +443,16 @@ $expectedLayout = @(
 )
 
 Copy-ReleaseFile -Source $pluginDll -RelativeDestination "obs-plugins\64bit\$pluginName.dll"
-Copy-ReleaseFile -Source $onnxRuntimeDll -RelativeDestination "obs-plugins\64bit\onnxruntime.dll"
+foreach ($fileName in $runtimeDlls.Keys) {
+    $relativePath = "obs-plugins\64bit\$fileName"
+    Copy-ReleaseFile -Source $runtimeDlls[$fileName] -RelativeDestination $relativePath
+    $expectedLayout += $relativePath
+}
+foreach ($licensePath in $runtimeLicenses.Keys) {
+    $relativePath = "data\obs-plugins\$pluginName\licenses\$licensePath"
+    Copy-ReleaseFile -Source $runtimeLicenses[$licensePath] -RelativeDestination $relativePath
+    $expectedLayout += $relativePath
+}
 Copy-ReleaseFile -Source $cropEffect -RelativeDestination "data\obs-plugins\$pluginName\effects\crop.effect"
 Copy-ReleaseFile -Source $localeFile -RelativeDestination "data\obs-plugins\$pluginName\locale\en-US.ini"
 Copy-ReleaseFile -Source $readmeFile -RelativeDestination "README.md"
@@ -416,16 +489,22 @@ if ($null -ne $testInjection) {
 }
 
 Validate-StagedFiles -Root $StagingRoot -ExpectedRelativePaths $expectedLayout
+Assert-PackagedArtifactPins -Root $StagingRoot -PluginName $pluginName -IncludeDirectML:$IncludeDirectML
 
-if (Test-Path -LiteralPath $zipPath) {
-    if (-not (Test-IsUnderPath -ChildPath $zipPath -ParentPath $outputDirResolved)) {
-        throw "Refusing to overwrite a zip outside the output directory: $zipPath"
-    }
-    Remove-Item -LiteralPath $zipPath -Force
+Remove-ReleaseOutputWithSidecar -Path $zipPath -OutputRoot $outputDirResolved
+
+$stagedItems = @(Get-ChildItem -LiteralPath $StagingRoot | Select-Object -ExpandProperty FullName)
+Compress-Archive -LiteralPath $stagedItems -DestinationPath $zipPath -Force
+try {
+    Validate-ZipEntries -ZipPath $zipPath -ExpectedRelativePaths $expectedLayout
+    Assert-ZipArtifactPins -ZipPath $zipPath -PluginName $pluginName -IncludeDirectML:$IncludeDirectML
 }
-
-Compress-Archive -Path (Join-Path $StagingRoot "*") -DestinationPath $zipPath -Force
-Validate-ZipEntries -ZipPath $zipPath -ExpectedRelativePaths $expectedLayout
+catch {
+    if ((Test-Path -LiteralPath $zipPath) -and (Test-IsUnderPath -ChildPath $zipPath -ParentPath $outputDirResolved)) {
+        Remove-Item -LiteralPath $zipPath -Force
+    }
+    throw
+}
 
 if (-not $NoChecksum) {
     $hash = Get-FileHash -Algorithm SHA256 -LiteralPath $zipPath
@@ -441,4 +520,14 @@ if (-not $NoChecksum) {
 Write-Host "Bundled models:"
 foreach ($modelName in $modelNames) {
     Write-Host "  $modelName"
+}
+if ($IncludeDirectML) {
+    Write-Host "Bundled DirectML runtime DLLs:"
+    foreach ($fileName in $runtimeDlls.Keys) {
+        Write-Host "  $fileName"
+    }
+    Write-Host "Bundled runtime licenses:"
+    foreach ($licensePath in $runtimeLicenses.Keys) {
+        Write-Host "  data/obs-plugins/$pluginName/licenses/$licensePath"
+    }
 }
