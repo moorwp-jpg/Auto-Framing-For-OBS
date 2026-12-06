@@ -1,6 +1,7 @@
 #include "build_metadata.hpp"
 #include "callback_exception_containment.hpp"
 #include "obs_websocket_status.hpp"
+#include "onnx_runtime_environment.hpp"
 #include "worker_thread_pool.hpp"
 
 #include <obs-module.h>
@@ -64,6 +65,7 @@ bool obs_module_load(void) {
 void obs_module_unload_impl(void) {
     if (!autoframing::detection_worker_thread_pool().shutdown())
         throw std::runtime_error("Detection worker pool still has unjoined filter jobs");
+    autoframing::release_onnx_runtime_environment();
     blog(LOG_INFO, "[obs-auto-framing] unloaded");
 }
 

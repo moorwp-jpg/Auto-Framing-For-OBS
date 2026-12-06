@@ -5,6 +5,7 @@
 #include "geometry.hpp"
 #include "letterbox.hpp"
 #include "onnx_run_cancellation.hpp"
+#include "onnx_runtime_environment.hpp"
 #include "onnx_session_options.hpp"
 #include "onnx_tensor_contract.hpp"
 #include "windows_path.hpp"
@@ -91,7 +92,7 @@ std::string format_actual_output_shapes(const std::vector<Ort::Value>& outputs) 
 struct OnnxPersonDetector::Impl {
     OnnxPersonDetectorConfig config;
     std::string error_message;
-    std::unique_ptr<Ort::Env> env;
+    std::shared_ptr<Ort::Env> env;
     std::unique_ptr<Ort::Session> session;
     std::string input_name;
     std::string output_name;
@@ -115,7 +116,7 @@ struct OnnxPersonDetector::Impl {
                 return;
             }
 #endif
-            env = std::make_unique<Ort::Env>(ORT_LOGGING_LEVEL_WARNING, "obs-auto-framing");
+            env = acquire_onnx_runtime_environment();
 
             if (config.execution_provider == OnnxExecutionProvider::DirectMl) {
                 blog(LOG_INFO,

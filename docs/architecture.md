@@ -138,6 +138,26 @@ The `ONNX session threading` log line lists the session and provider, `intra_op`
 `force_spinning_stop=1`. On Windows it also includes `thread_qos=high`. If the inference caller cannot set its QoS,
 the plugin logs one warning per process and that thread keeps the Windows default.
 
+## ONNX Runtime environment
+
+The plugin creates one ONNX Runtime environment and keeps it until module unload. Detector sessions, pose sessions
+and the DirectML device query use it through `acquire_onnx_runtime_environment()`; no other code creates an
+environment. With ONNX Runtime 1.24.4, creating an environment on one thread while another thread destroys one can
+fail with a LoggingManager error, which would make a GPU detector fall back to CPU processing or a CPU detector fail
+to start.
+
+The first detection worker that needs ONNX Runtime creates the environment and logs
+`ONNX Runtime environment created`. `ProcessWideResource` (`src/process_wide_resource.hpp`) serializes creation with
+a leaf mutex that is held only while the environment is created or the holder is cleared, never during session
+creation or inference. The environment is destroyed after that mutex is released. A failed creation leaves the
+holder empty, so a later start retries. Each session holds its own reference, so the environment outlives every
+session.
+
+`obs_module_unload_impl` releases the holder's reference after the worker pool shuts down successfully and logs
+`ONNX Runtime environment released`. Later acquisitions fail with a contained error and never create a new
+environment. If shutdown fails, the environment is kept, as the pool is. The holder is heap-allocated and never
+destroyed: no static destructor releases ONNX Runtime at DLL unload or process exit.
+
 ## DirectML GPU selection
 
 The detection worker queries ONNX Runtime for DirectML devices before creating a DirectML detector session. Auto
@@ -220,6 +240,7 @@ degrees produces, name rotated video on that line instead of filter order; the c
 | Worker and pending frame | `worker_mutex` plus condition variable protects worker lifecycle, one pending plane snapshot and settings snapshot, the pending generation (conversion occurs on the worker outside locks), and coalesced session-reset control. |
 | Latest captured frame | `latest_frame_mutex` protects the most recent owned source-plane snapshot, without RGBA conversion, and the time the latest source frame reached capture scheduling. The tick shows the waiting status only when that time and the latest processed detection are both older than the stale threshold. After applying its detection result, a later tick that finds the waiting status no longer due puts back the Running status it replaced, if the waiting status still shows. Only video_tick keeps the replaced status. |
 | Detector sessions | The detection worker exclusively owns the sessions and their applied signatures. Callbacks use independent atomic readiness plus runtime snapshots and never dereference, reset, or wait behind a session. |
+| ONNX Runtime environment | `ProcessWideResource` owns a leaf mutex: no other lock is taken while it is held. It covers only creating the shared environment and clearing the holder; session creation, inference and the environment's destruction run outside it. |
 | Published detections | `detection_result_mutex` protects latest detections, their captured frame size, and their timestamp. |
 | Tracking and crop selection | `tracking_mutex` protects trackers, tracks, Subject Lock (`src/subject_lock.hpp`), the crop controller and the pose stabilizer. The per-tick presenter state is built under it and is not retained as filter state. Auto mode releases a non-empty lost lock strictly after the tracker's locked recovery window, measured from loss after the occlusion hold, and leaves auto-lock armed for a later tick. Manual and Off do not auto-release; release logging runs after this lock is released. |
 | Presenter motion estimator | Filter-owned `PresenterMotionEstimator`, used and reset only under `tracking_mutex`, with reset alongside every crop-controller reset. It estimates single-track box centre and size velocity in px/s with a 0.25 s time constant; first samples and identity changes are invalid. |

@@ -61,6 +61,7 @@ target_sources(
             src/pose_stabilizer.hpp
             src/pose_timing.hpp
             src/processing_presentation.hpp
+            src/process_wide_resource.hpp
             src/runtime_observation.hpp
             src/runtime_status.hpp
             src/settings.hpp
@@ -195,6 +196,8 @@ if(BUILD_PLUGIN)
             src/directml_device_query.hpp
             src/onnx_person_detector.cpp
             src/onnx_person_detector.hpp
+            src/onnx_runtime_environment.cpp
+            src/onnx_runtime_environment.hpp
             src/onnx_run_cancellation.hpp
             src/onnx_session_options.hpp
             src/obs_websocket_status.cpp
@@ -374,6 +377,12 @@ if(ENABLE_TESTS)
     add_test(NAME worker_thread_pool_tests COMMAND worker_thread_pool_tests)
     math(EXPR worker_thread_pool_timeout "15 * ${OBS_AUTO_FRAMING_TEST_TIMEOUT_SCALE}")
     set_tests_properties(worker_thread_pool_tests PROPERTIES TIMEOUT ${worker_thread_pool_timeout})
+
+    add_executable(process_wide_resource_tests tests/process_wide_resource_tests.cpp)
+    target_link_libraries(process_wide_resource_tests PRIVATE obs-auto-framing-core)
+    add_test(NAME process_wide_resource_tests COMMAND process_wide_resource_tests)
+    math(EXPR process_wide_resource_timeout "15 * ${OBS_AUTO_FRAMING_TEST_TIMEOUT_SCALE}")
+    set_tests_properties(process_wide_resource_tests PROPERTIES TIMEOUT ${process_wide_resource_timeout})
 
     add_executable(worker_cancellation_tests tests/worker_cancellation_tests.cpp)
     target_link_libraries(worker_cancellation_tests PRIVATE obs-auto-framing-core)

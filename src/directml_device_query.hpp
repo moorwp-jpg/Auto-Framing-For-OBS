@@ -1,6 +1,7 @@
 #pragma once
 
 #include "directml_device_selection.hpp"
+#include "onnx_runtime_environment.hpp"
 
 #include <onnxruntime_cxx_api.h>
 
@@ -15,7 +16,7 @@ struct DirectMlDeviceList {
 
 inline DirectMlDeviceList list_directml_devices() {
     try {
-        Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "obs-auto-framing");
+        const auto env = acquire_onnx_runtime_environment();
         const auto value = [](Ort::ConstKeyValuePairs pairs, const char* key) -> std::string_view {
             const char* text = pairs ? pairs.GetValue(key) : nullptr;
             return text ? text : "";
@@ -30,7 +31,7 @@ inline DirectMlDeviceList list_directml_devices() {
         };
 
         DirectMlDeviceList list;
-        for (const auto& ep : env.GetEpDevices()) {
+        for (const auto& ep : env->GetEpDevices()) {
             if (std::string_view(ep.EpName()) != "DmlExecutionProvider")
                 continue;
             const auto hardware = ep.Device();

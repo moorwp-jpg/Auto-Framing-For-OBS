@@ -2,6 +2,7 @@
 
 #include "letterbox.hpp"
 #include "onnx_run_cancellation.hpp"
+#include "onnx_runtime_environment.hpp"
 #include "onnx_session_options.hpp"
 #include "onnx_tensor_contract.hpp"
 #include "windows_path.hpp"
@@ -67,7 +68,7 @@ struct OnnxPoseEstimator::Impl {
     OnnxPoseEstimatorConfig config;
     std::string error_message;
     std::string provider;
-    std::unique_ptr<Ort::Env> env;
+    std::shared_ptr<Ort::Env> env;
     std::unique_ptr<Ort::Session> session;
     std::string input_name;
     std::string output_name;
@@ -86,7 +87,7 @@ struct OnnxPoseEstimator::Impl {
                 return;
             }
 #endif
-            env = std::make_unique<Ort::Env>(ORT_LOGGING_LEVEL_WARNING, "obs-auto-framing-pose");
+            env = acquire_onnx_runtime_environment();
             const auto plan =
                 plan_onnx_session(config.execution_provider, config.device_id, std::thread::hardware_concurrency());
             if (config.execution_provider == OnnxExecutionProvider::DirectMl)
