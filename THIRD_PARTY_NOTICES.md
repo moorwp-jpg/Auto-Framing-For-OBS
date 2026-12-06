@@ -1,14 +1,35 @@
 # Third-Party Notices
 
-This release package bundles third-party runtime and model assets. Keep this notice with redistributed copies of `obs-auto-framing`.
+Auto Framing For OBS release packages bundle third-party runtime and model files. Keep this notice, and the licence
+files listed below, with redistributed copies.
 
-## ONNX Runtime
+Auto Framing For OBS itself is licensed under the GNU General Public License version 2 or (at your option) any later
+version, with an additional permission for combining it with ONNX Runtime and DirectML. See [LICENSE](LICENSE).
 
-- Bundled file: `obs-plugins/64bit/onnxruntime.dll`
+Release packages place the third-party licence files under:
+
+```text
+data/obs-plugins/obs-auto-framing/licenses/
+```
+
+## ONNX Runtime (both packages)
+
+- CPU package: `obs-plugins/64bit/onnxruntime.dll` from the NuGet package `Microsoft.ML.OnnxRuntime` 1.24.4
+- DirectML package: `obs-plugins/64bit/onnxruntime.dll` from the NuGet package `Microsoft.ML.OnnxRuntime.DirectML`
+  1.24.4, and `obs-plugins/64bit/onnxruntime_providers_shared.dll` from `Microsoft.ML.OnnxRuntime` 1.24.4
 - Upstream project: https://github.com/microsoft/onnxruntime
 - License: MIT
 - Copyright: Microsoft Corporation
-- Notes: The local build dependency package may also contain `third_party/onnxruntime/ThirdPartyNotices.txt`; consult it when updating ONNX Runtime.
+- Licence files: `licenses/onnxruntime/LICENSE` and `licenses/onnxruntime/ThirdPartyNotices.txt`
+
+## DirectML (DirectML package only)
+
+- Bundled file: `obs-plugins/64bit/DirectML.dll` from the NuGet package `Microsoft.AI.DirectML` 1.15.4
+- Upstream information: https://aka.ms/DirectML
+- License: Microsoft Software License Terms for Microsoft DirectX Machine Learning (DirectML)
+- Copyright: Microsoft Corporation
+- Licence files: `licenses/directml/LICENSE.txt` (the DirectML licence terms), `licenses/directml/LICENSE-CODE.txt`
+  (MIT, for code in that NuGet package) and `licenses/directml/ThirdPartyNotices.txt`
 
 ## YOLOX ONNX Models
 
@@ -19,4 +40,11 @@ This release package bundles third-party runtime and model assets. Keep this not
 - License: Apache-2.0
 - Copyright: Megvii Inc.
 
-YOLOX-Tiny is the recommended default CPU model for this preview release. YOLOX-Nano and YOLOX-S are optional release-package additions.
+YOLOX-Tiny is the recommended default model for this preview release. YOLOX-Nano and YOLOX-S are optional
+release-package additions.
+
+## Build-time dependencies
+
+Building the plugin uses the OBS Studio development files (`libobs`, GPL-2.0-or-later). They are not bundled in
+release packages. The optional runtime status request talks to obs-websocket through OBS's own interfaces; no
+obs-websocket code is bundled.

@@ -2,69 +2,140 @@
 
 [![CI](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/actions/workflows/ci.yml/badge.svg)](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/actions/workflows/ci.yml)
 
-`auto-framing-for-obs` is a native OBS Studio C++ video filter that performs a virtual crop and pan to keep people framed. It registers as an OBS video filter, exposes user settings, drives a smooth crop controller, renders through a crop shader, and can use either a mock target or ONNX Runtime CPU detection with YOLOX-Nano, YOLOX-Tiny, YOLOX-S, or a custom YOLOX-style ONNX model.
+Auto Framing For OBS is a native OBS Studio video filter for Windows that crops and pans a camera or video source to
+keep a presenter or a group framed. It finds people with a YOLOX person detector running in ONNX Runtime, follows
+them with a ByteTrack-style tracker and moves a virtual camera smoothly across the source. Detection runs on a worker
+thread, never in the OBS render path.
 
 ## Status
 
-This is a preview release. When filing bugs, please include OBS version, Windows version, camera/source type, relevant OBS log snippet, and plugin runtime status.
+Version 0.3.0 is a preview release for Windows x64. It is built against the OBS Studio 32.1.2 development files and
+was tested with OBS Studio 32.2.2 on Windows 11. To report a bug, follow [SUPPORT.md](SUPPORT.md).
 
-- OBS filter: `OBS_SOURCE_TYPE_FILTER` with `OBS_SOURCE_VIDEO`.
-- Settings UI: user presets, detector backend, detection model, presenter/group tracking mode, framing preset, tracking speed, max zoom, subject lock, and debug overlay. Advanced contains custom model path, tracking algorithm, tracking sensitivity, detection interval, dead zone, detector score floor, NMS threshold, Simple IoU confidence, and ByteTrack thresholds.
-- Detector: `PersonDetector` interface with `MockPersonDetector`, `NullPersonDetector`, and `OnnxPersonDetector`.
-- ONNX Runtime CPU: YOLOX preprocessing, inference, person-best-class filtering, and single-class person NMS. YOLOX-Tiny is the recommended/default bundled model.
-- Frame capture: async source frames are copied to RGBA through `filter_video`; inference runs on a worker thread and never inside `video_render`.
-- Scheduling: one replaceable pending frame bounds worker latency, and pipeline generations reject results invalidated by settings resets.
-- Tracker: selectable ByteTrack-style tracker with low-confidence detection recovery and prediction between detector results, plus the original simple IoU tracker as a fallback.
-- Recovery: bounded occlusion hold and recently lost-track matching preserve identity without allowing distant detections to steal a track.
-- Crop controller: subject selection, group union, margins, aspect preservation, max zoom enforcement, source bounds clamping, dead zone, exponential smoothing, no-target return-to-full-frame.
-- Renderer: OBS filter processing path using `data/effects/crop.effect`.
+The filter offers:
 
-## Quick Install
+- an **Auto Framing** on/off switch that passes the source through unchanged when off;
+- user presets (Presenter Smooth by default), Presenter or Group tracking, framing presets, Tracking Speed, and a
+  Minimum Zoom and Max Zoom range;
+- a **Processing** choice: CPU, or GPU (experimental) in the DirectML package;
+- YOLOX-Tiny as the bundled model, with optional YOLOX-Nano, YOLOX-S or a compatible custom YOLOX ONNX model;
+- ByteTrack with low-confidence recovery and prediction between detector results, or the simpler IoU tracker;
+- Subject Lock (Off, Lock Current Person or Manual);
+- framing controls with buttons and hotkeys: pause and resume, wide shot and back to presenter;
+- a **Framing** line and **Runtime Statistics** in the filter dialog, and a read-only
+  [runtime status request](docs/obs_websocket_api.md) for external tools over obs-websocket.
+
+## Choose a package
+
+Each release has two editions. Both contain the same filter and the YOLOX-Tiny model, and both start new filters on
+CPU processing.
+
+| Edition | Installer | Portable ZIP | Use it when |
+| --- | --- | --- | --- |
+| CPU (recommended) | `obs-auto-framing-v0.3.0-windows-x64-installer.exe` | `obs-auto-framing-v0.3.0-windows-x64.zip` | You want the standard package. |
+| DirectML | `obs-auto-framing-v0.3.0-windows-x64-directml-installer.exe` | `obs-auto-framing-v0.3.0-windows-x64-directml.zip` | You want to try GPU processing on a DirectX 12 GPU. |
+
+Install one edition per OBS folder. Running the other edition's installer replaces the installed edition. Every asset
+has a `.sha256` file next to it.
+
+## Quick install
 
 1. Close OBS Studio.
-2. Recommended: download and run `obs-auto-framing-v0.2.0-windows-x64-installer.exe`.
-3. Select the OBS root containing `bin\64bit\obs64.exe`.
-4. Start OBS, select a video source, open Filters, and add the `Auto Framing` video filter.
+2. Download the installer for your edition from the project's GitHub Releases page and check its SHA-256 checksum.
+3. Run the installer and select the OBS folder that contains `bin\64bit\obs64.exe`. Administrator permission is
+   needed when OBS is under Program Files.
+4. Start OBS, select a video source, open **Filters**, and add the **Auto Framing** video filter.
 
-Portable/manual: download `obs-auto-framing-v0.2.0-windows-x64.zip` and extract it into the same OBS root.
-The installer supports standard, local custom, local portable, and prepared local OBS runtime roots. UNC paths and
-mapped network drives are not supported. Administrator permission may be required for Program Files. The installer is
-currently unsigned, so Windows SmartScreen may warn about a new
-application. Repair reuses the previously selected OBS root. Unknown or modified files at installer destinations are
-rejected before any payload is written, and an invalid ownership manifest makes uninstall preserve all payload files.
+The installers are not code-signed, so Windows SmartScreen may warn about them. Portable OBS folders, manual ZIP
+installs, upgrades, edition switching and uninstalling are covered in [docs/install.md](docs/install.md).
 
-The installer and default ZIP include `obs-auto-framing.dll`, `onnxruntime.dll`, `crop.effect`, `en-US.ini`, and only
-`yolox_tiny.onnx`, so the default ONNX Runtime CPU settings work without a custom model path. See
-[docs/install.md](docs/install.md), [docs/troubleshooting.md](docs/troubleshooting.md), and
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+## First settings
 
-Recommended first settings:
+New filters start with settings that suit most single-presenter scenes:
 
+- Auto Framing: on
+- Preset: `Presenter Smooth`
+- Processing: `CPU`
 - Detection Model: `Balanced - YOLOX-Tiny`
 - Tracking Algorithm: `ByteTrack`
-- Framing Preset: `Headroom` or the `Presenter Smooth` preset
+- Subject Lock Mode: `Lock Current Person`
+
+`Presenter Smooth` uses the `Headroom` framing preset. Try `Presenter Fast` for a tighter shot that follows faster,
+`Group` to keep several people in the shot, or `Low CPU` on a busy computer. Filters saved by earlier versions keep
+their own settings. See [troubleshooting](docs/troubleshooting.md) when the framing or the detection is not what you
+expect.
+
+## Framing controls
+
+Use **Pause framing** to hold the current shot while detection and tracking continue. **Resume framing** glides from
+the held crop to the presenter. **Return to wide shot** moves to the full frame at the filter's Tracking Speed.
+**Back to presenter** glides from the current crop to the presenter.
+
+The filter dialog shows the current mode on its **Framing** line. In OBS **Settings → Hotkeys**, each Auto Framing
+filter has two pairs:
+
+| Pair | First action | Second action |
+| --- | --- | --- |
+| Pause / Resume | Pause auto framing | Resume auto framing |
+| Wide / Presenter | Return to wide shot | Back to presenter |
+
+Bind the same key to both actions in a pair to make it a toggle. OBS saves the bindings with the scene collection.
+Turning Auto Framing off clears the framing mode. Disabling the filter in OBS keeps the mode, and restarting OBS
+starts the filter in presenter tracking.
+
+If a scene collection has more than one Auto Framing filter, give each a distinct name, such as
+"Auto Framing - Camera". OBS lists filter hotkeys under the filter's name, so filters with the same name show their
+hotkeys under one heading.
+
+Place Auto Framing above filters that crop or scale the source. If the captured frames and the filter output differ in
+size for a second, presenter tracking moves to and holds the full frame. Video that OBS rotates, such as a Video
+Capture Device with **Autorotation** turning the picture, is not supported; see
+[Framing status](docs/troubleshooting.md#framing-status).
+
+## GPU processing (DirectML edition)
+
+The DirectML edition adds **GPU (experimental)** to the Processing list. It needs a DirectX 12 GPU. In the CPU
+edition the entry reads **GPU (not available in this package)** and cannot be selected.
+
+- The filter picks the GPU that OBS renders on. When OBS renders on an integrated GPU and the system also has a
+  discrete GPU, the filter uses the discrete GPU. The **Processing** line names the selected GPU.
+- Status reads **Starting** while the GPU session is created. A first start on a GPU can take much longer than later
+  starts, and closing OBS waits for a start that is still in progress.
+- If the GPU cannot start, or keeps failing after one restart, the filter continues on the CPU and the Processing line
+  gives the reason.
+- GPU processing lowers CPU load. It does not change how the framing behaves.
+
+## Runtime status for external tools
+
+External tools can read one filter's state through obs-websocket with the vendor request `get_runtime_status`. The
+request only reads state. See [docs/obs_websocket_api.md](docs/obs_websocket_api.md).
 
 ## Build
 
-Install Visual Studio 2026 or Build Tools for Visual Studio 2026 with the `Desktop development with C++` workload and a Windows 10/11 SDK. The `windows-x64` preset uses the `Visual Studio 18 2026` generator.
+Install Visual Studio 2026 or Build Tools for Visual Studio 2026 with the `Desktop development with C++` workload and
+a Windows 10/11 SDK, CMake 3.28 or newer, and PowerShell 7 (`pwsh`). The `windows-x64` preset uses the
+`Visual Studio 18 2026` generator.
 
-Install the OBS Studio development dependencies used by the official OBS plugin template. To open a project shell with CMake on `PATH`, run:
+The download, packaging, installer and release scripts require PowerShell 7. Run them with `pwsh -NoProfile -File`
+as shown below; the project shell described next opens Windows PowerShell.
+
+To open a project shell with CMake on `PATH`, run:
 
 ```powershell
 .\scripts\project_shell.cmd
 ```
 
-This opens a clean child PowerShell with one canonical `Path` variable. It avoids the duplicate `PATH`/`Path` environment inherited by some terminal hosts, which otherwise makes MSBuild fail before compilation starts.
-
-`activate_project_env.ps1` detects the same condition and opens this clean shell automatically.
-
-For a single command without opening an interactive shell, use `start_clean_project_shell.ps1 -Command`, for example:
+This opens a clean child PowerShell with one canonical `Path` variable. It avoids the duplicate `PATH`/`Path`
+environment inherited by some terminal hosts, which otherwise makes MSBuild fail before compilation starts.
+`activate_project_env.ps1` detects the same condition and opens this clean shell automatically. For a single command
+without an interactive shell, use `start_clean_project_shell.ps1 -Command`, for example:
 
 ```powershell
 .\scripts\start_clean_project_shell.ps1 -Command "cmake --preset windows-x64"
 ```
 
-Then download the ONNX Runtime dependencies and build OBS Studio from source. Run the OBS commands from the OBS source checkout, not this plugin directory:
+Build OBS Studio from source to get the `libobs` development files. Run these commands in the OBS source checkout,
+not in this plugin directory:
 
 ```powershell
 git clone --recursive --branch 32.1.2 https://github.com/obsproject/obs-studio.git C:\src\obs-studio
@@ -74,7 +145,8 @@ cmake --preset windows-x64
 cmake --build --preset windows-x64 --config RelWithDebInfo
 ```
 
-With Visual Studio 2026 and a newer Windows SDK, configure `libobs` directly instead; the OBS 32.1.2 preset is pinned to the older toolchain and SDK:
+With Visual Studio 2026 and a newer Windows SDK, configure `libobs` directly instead; the OBS 32.1.2 preset is pinned
+to the older toolchain and SDK:
 
 ```powershell
 Set-Location C:\src\obs-studio
@@ -82,85 +154,118 @@ cmake -S . -B build_x64 -G "Visual Studio 18 2026" -A x64 -DENABLE_BROWSER=OFF
 cmake --build build_x64 --target libobs --config RelWithDebInfo
 ```
 
-Return to this plugin directory and run:
+Return to this plugin directory, download the pinned ONNX Runtime and YOLOX-Tiny files, import the OBS development
+files and build:
 
 ```powershell
-.\scripts\download_onnxruntime.ps1
-.\scripts\download_yolox_model.ps1
+pwsh -NoProfile -File .\scripts\download_onnxruntime.ps1
+pwsh -NoProfile -File .\scripts\download_yolox_model.ps1
 .\scripts\import_obs_dev_files.ps1 -ObsRoot C:\src\obs-studio -ObsBuildRoot C:\src\obs-studio\build_x64
 .\scripts\build.ps1 -BuildConfig RelWithDebInfo
 ```
 
-`scripts\build.ps1` runs CMake inside a clean child PowerShell with one canonical `Path` variable. This avoids the duplicate `PATH`/`Path` environment that some terminal hosts inherit and that MSBuild rejects. To build, test, and package in one clean environment, run:
+`scripts\build.ps1` runs CMake inside a clean child PowerShell with one canonical `Path` variable. To build, test
+and create the CPU ZIP in one clean environment, run:
 
 ```powershell
 .\scripts\build.ps1 -BuildConfig RelWithDebInfo -RunTests -Package
 ```
 
-`download_yolox_model.ps1` defaults to YOLOX-Tiny. Use `-Model nano`, `-Model tiny`, `-Model s`, or `-Model all` to populate `data\models` with additional choices. YOLOX-Tiny is the recommended bundled release model.
+`download_yolox_model.ps1` defaults to YOLOX-Tiny. Use `-Model nano`, `-Model tiny`, `-Model s`, or `-Model all` to
+add more models to `data\models`. The build fails early if ONNX Runtime, the YOLOX-Tiny model, or the OBS development
+files are missing. CMake copies `onnxruntime.dll` beside the plugin binary.
 
-The plugin build intentionally fails early if ONNX Runtime, the default YOLOX-Tiny model, or OBS development files are missing. `onnxruntime.dll` is copied beside the plugin binary after build so OBS can load the module without a missing-DLL error.
+`import_obs_dev_files.ps1` needs both the OBS source tree and its Windows build directory. It copies the `libobs`
+headers to `third_party/obs/include/libobs`, the configuration headers (`obs-config.h` and the generated
+`obsconfig.h`), and `obs.lib` to `third_party/obs/lib/obs.lib`. A regular OBS Studio installation does not include
+the import library.
 
-`import_obs_dev_files.ps1` requires both an OBS source tree and its Windows build directory. It copies the `libobs` header tree to `third_party/obs/include/libobs`, its configuration headers (`obs-config.h` and generated `obsconfig.h`), and `obs.lib` to `third_party/obs/lib/obs.lib`. A regular OBS Studio installation normally does not include the import library required to build plugins.
+### DirectML build
 
-`buildspec.json` is the shared project metadata source for the plugin name and version. CMake uses it for `PROJECT_VERSION`, and release packaging uses it for zip filenames.
-
-Release packaging paths are documented in [docs/release_layout.md](docs/release_layout.md).
-
-## Release Packaging
-
-Build the plugin, then create a distribution zip:
-
-```powershell
-.\scripts\package_release.ps1
-```
-
-If the local PowerShell policy blocks unsigned scripts, run the same script with a per-process bypass:
+The DirectML edition is built in its own build directory against the ONNX Runtime DirectML package. Stage that runtime
+outside `third_party/onnxruntime`, so the CPU runtime stays in place:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\package_release.ps1
+pwsh -NoProfile -File .\scripts\download_onnxruntime_directml.ps1 -Destination out/ort-runtimes/1.24.4-dml
 ```
 
-The script defaults to `RelWithDebInfo` when available, falls back to `Release` when no build config is supplied, validates required files, rejects unexpected files and accidental build artifacts such as `.pdb` or `.exe` files, verifies the zip layout, and writes a SHA256 checksum. Output is written to `out\release`, for example:
+Then, in the project shell:
+
+```powershell
+cmake --preset windows-x64 -B build-dml -DONNXRUNTIME_ROOT=out/ort-runtimes/1.24.4-dml
+cmake --build build-dml --config RelWithDebInfo
+```
+
+CMake copies `DirectML.dll` and `onnxruntime_providers_shared.dll` beside the plugin when the runtime folder has
+them.
+
+`buildspec.json` holds the plugin name and version. CMake uses it for `PROJECT_VERSION`, and packaging uses it for
+release file names.
+
+## Release packaging
+
+Build the plugin, then create the CPU ZIP and, from the DirectML build, the DirectML ZIP:
+
+```powershell
+pwsh -NoProfile -File .\scripts\package_release.ps1
+pwsh -NoProfile -File .\scripts\package_release.ps1 -BuildDir build-dml -IncludeDirectML
+```
+
+The script uses `RelWithDebInfo` when available and falls back to `Release` when no build configuration is given. It
+checks the runtime files against their pins and against the build's ONNX Runtime folder, rejects unexpected files and
+build artifacts such as `.pdb` or `.exe` files, verifies the ZIP layout and writes a SHA-256 checksum next to the ZIP.
+YOLOX-Tiny is always included. `-IncludeNano` and `-IncludeSmall` add YOLOX-Nano or YOLOX-S for intentional
+non-default ZIPs, which the installers do not accept.
+
+With both ZIPs in `out\release`, build both installers with Inno Setup 6.7.3 or newer:
+
+```powershell
+pwsh -NoProfile -File .\scripts\build_installer.ps1
+```
+
+Release outputs:
 
 ```text
-out\release\obs-auto-framing-v0.2.0-windows-x64.zip
-out\release\obs-auto-framing-v0.2.0-windows-x64.zip.sha256
-out\release\obs-auto-framing-v0.2.0-windows-x64-installer.exe
-out\release\obs-auto-framing-v0.2.0-windows-x64-installer.exe.sha256
+out\release\obs-auto-framing-v0.3.0-windows-x64-installer.exe
+out\release\obs-auto-framing-v0.3.0-windows-x64.zip
+out\release\obs-auto-framing-v0.3.0-windows-x64-directml-installer.exe
+out\release\obs-auto-framing-v0.3.0-windows-x64-directml.zip
 ```
 
-YOLOX-Tiny is bundled by default. Add `-IncludeNano` for the lightweight fallback model or `-IncludeSmall` for YOLOX-S. YOLOX-S can be more accurate, but it is larger and slower on CPU.
+Each has a `.sha256` file. Layouts and installer rules are in [docs/release_layout.md](docs/release_layout.md), and
+the release steps are in [docs/release_checklist.md](docs/release_checklist.md).
 
-Use [docs/release_checklist.md](docs/release_checklist.md) for the final v0.2.0 Preview QA pass.
-Building the installer requires Inno Setup 6.7.3 or newer; Inno Setup 7 is not required for v0.2.0. The installer
-explicitly enables RedirectionGuard as defense-in-depth against unprivileged path redirection.
+## GitHub release
 
-## GitHub Release
-
-Release zips are generated artifacts. They stay ignored by git and are attached to GitHub Releases with `scripts\publish_release.ps1` instead of being committed.
+Release files are generated artifacts. They stay out of Git and are attached to GitHub Releases by
+`scripts\publish_release.ps1`:
 
 ```powershell
-.\scripts\publish_release.ps1
+pwsh -NoProfile -File .\scripts\publish_release.ps1
 ```
 
-The default dry run validates the ZIP, installer, both checksums, release notes, and GitHub CLI authentication, then
-prints the `gh release create` command with the exact `main` SHA in `--target` and the public repository in `--repo`.
-Use `-NoAuthCheck` only for a non-publishing dry run. A publishing run fetches `origin main --tags` and verifies the
-direct remote `main` SHA. After the installer PR is merged, rebuild and test exact artifacts from `main`, then create
-a draft prerelease for inspection:
+The default dry run checks the eight release assets, the release notes and GitHub CLI authentication, then prints the
+`gh release create` command with the exact `main` commit in `--target` and the public repository in `--repo`. Use
+`-NoAuthCheck` only for a dry run. A publishing run fetches `origin main --tags` and checks the remote `main` commit.
+After the release changes are merged, rebuild and test the exact artifacts from `main`, then create a draft
+prerelease for inspection:
 
 ```powershell
-.\scripts\publish_release.ps1 -Publish -Draft
+pwsh -NoProfile -File .\scripts\publish_release.ps1 -Publish -Draft
 ```
 
 Do not publish or tag from a feature branch. Publish the inspected draft only after final maintainer review.
 
-## License
+## Development checks
 
-This project is licensed under the GNU General Public License version 2 or (at your option) any later version (`GPL-2.0-or-later`). See [LICENSE](LICENSE).
+The canonical contributor check configures and builds the portable core code, runs CTest, checks formatting, parses
+the PowerShell scripts and runs the release policy tests. It does not need OBS, ONNX Runtime or model files:
 
-To build only the core tracker and crop-controller tests without OBS development files:
+```powershell
+pwsh -NoProfile -File scripts/verify_repo.ps1 -Clean
+```
+
+To build only the core tracker and crop-controller tests:
 
 ```powershell
 cmake --preset windows-core-tests
@@ -168,24 +273,31 @@ cmake --build --preset windows-core-tests
 ctest --test-dir build_tests -C RelWithDebInfo
 ```
 
-The canonical contributor check configures and builds only portable core code, runs CTest, checks formatting, and
-parses PowerShell without requiring OBS, ONNX Runtime, or model files:
+See [CONTRIBUTING.md](CONTRIBUTING.md), [architecture](docs/architecture.md), [dependencies](docs/dependencies.md)
+and [CI](docs/ci.md).
 
-```powershell
-pwsh -NoProfile -File scripts/verify_repo.ps1 -Clean
-```
+## License
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), [SUPPORT.md](SUPPORT.md), [architecture](docs/architecture.md),
-[installation](docs/install.md), and [troubleshooting](docs/troubleshooting.md).
+This project is licensed under the GNU General Public License version 2 or (at your option) any later version
+(`GPL-2.0-or-later`), with an additional permission for combining it with ONNX Runtime and DirectML. See
+[LICENSE](LICENSE). Bundled third-party files are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Notes
 
-- The ONNX backend expects YOLOX-style output with COCO class index `0` as person. It inspects every class score and accepts a detection only when the person class score is strong enough and is the best or near-best class.
-- Detection Model choices are Fast - YOLOX-Nano, Balanced - YOLOX-Tiny, Accurate / Slower - YOLOX-S, and Custom ONNX. YOLOX-Tiny is the recommended default for CPU use. YOLOX-S can be more accurate, but it is slower on CPU; increase Detection Interval to around `300` ms or switch back to Tiny if OBS feels CPU-bound.
-- Presets configure model, ByteTrack, tracking mode, tracking speed, detection interval, max zoom, framing preset, and tracking sensitivity. Presenter Smooth is the default. Low CPU keeps YOLOX-Tiny selected and raises Detection Interval so a Tiny-only release package remains usable.
-- ByteTrack mode asks the ONNX detector for person detections down to Detector Score Floor (Advanced ByteTrack), then splits them internally into high-score and low-score associations. New Subject Confidence controls ByteTrack new track creation.
-- Between detector results, ByteTrack predicts active track motion so boxes and crop movement remain responsive when inference is slower than the OBS frame rate. If detector age grows stale, prediction velocity decays and then holds the last predicted box instead of drifting.
-- Subject Lock can stay off, auto-lock the first subject/group, or manually lock the current presenter/group. Clicking Lock Current Subject while lock mode is Off switches to Manual behavior and locks the current subject. Once locked, new tracks are not created and non-locked tracks are not sent to the crop controller until unlocked or reset.
-- Supported capture formats include RGBA, BGRA/BGRX, BGR3, Y800, NV12, I420, YUY2, UYVY, and YVYU.
-- If ONNX initialization or inference fails, detections become empty and the crop eases back to full frame.
-- Use Simple IoU if you need the older tracker behavior for comparison or fallback testing.
+- The ONNX backend expects YOLOX-style output with COCO class `0` as person. It checks every class score and accepts
+  a detection only when the person score is strong enough and is the best or near-best class.
+- Detection Model choices are Fast - YOLOX-Nano, Balanced - YOLOX-Tiny, Accurate / Slower - YOLOX-S and Custom ONNX.
+  YOLOX-S can be more accurate but is slower on CPU; raise Detection Interval to around `300` ms or return to Tiny if
+  OBS feels CPU-bound.
+- Presets set the model, tracker, tracking mode, Tracking Speed, Detection Interval, Max Zoom, framing preset and
+  Tracking Sensitivity. Presets keep the Processing choice. Low CPU keeps YOLOX-Tiny and raises Detection Interval.
+- Minimum Zoom limits how wide the crop can go while a subject is tracked, and Max Zoom limits how tight it can go.
+  Minimum Zoom defaults to `1.0` and does not stop the return to the full frame when nobody is tracked.
+- New filters start with Subject Lock set to `Lock Current Person`, which locks onto a moving person. Existing
+  filters keep their mode. Clicking **Lock Current Subject** while the mode is Off switches to Manual and locks the
+  current subject.
+- Between detector results, ByteTrack predicts track motion so the crop stays responsive when inference is slower
+  than the OBS frame rate. If detections go stale, prediction slows and then holds the last box instead of drifting.
+- Supported capture formats include RGBA, BGRA/BGRX, BGR3, Y800, NV12, I420, I422, I444, AYUV, I010, P010, YUY2, UYVY
+  and YVYU.
+- If ONNX Runtime cannot start or inference fails, detections stop and the crop eases back to the full frame.

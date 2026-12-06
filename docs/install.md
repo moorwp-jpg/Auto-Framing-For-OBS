@@ -1,39 +1,52 @@
 # Install Auto Framing For OBS
 
-Auto Framing For OBS v0.2.0 Preview is available as a Windows installer and a portable/manual ZIP. Both contain only the
-public YOLOX-Tiny package and use ONNX Runtime CPU by default.
+Auto Framing For OBS v0.3.0 Preview comes in two editions, each as a Windows installer and as a portable ZIP:
 
-## Recommended Windows installer
+| Edition | Installer | ZIP |
+| --- | --- | --- |
+| CPU (recommended) | `obs-auto-framing-v0.3.0-windows-x64-installer.exe` | `obs-auto-framing-v0.3.0-windows-x64.zip` |
+| DirectML | `obs-auto-framing-v0.3.0-windows-x64-directml-installer.exe` | `obs-auto-framing-v0.3.0-windows-x64-directml.zip` |
+
+Both editions contain the same filter and the YOLOX-Tiny model and start new filters on CPU processing. The DirectML
+edition adds the ONNX Runtime DirectML runtime, which makes **GPU (experimental)** available under **Processing**. It
+needs a DirectX 12 GPU. Install one edition per OBS folder.
+
+## Windows installer (recommended)
 
 1. Close OBS Studio.
-2. Download `obs-auto-framing-v0.2.0-windows-x64-installer.exe` and its `.sha256` file.
-3. Run the installer. Administrator permission is required when OBS is under Program Files.
-4. Select the OBS root containing `bin\64bit\obs64.exe`.
-5. Start OBS, select a video source, open Filters, and add the `Auto Framing` video filter.
+2. Download the installer for your edition and its `.sha256` file from the project's GitHub Releases page.
+3. Check the checksum, for example with `Get-FileHash <installer>` in PowerShell, and compare it with the `.sha256`
+   file.
+4. Run the installer. Administrator permission is required when OBS is under Program Files.
+5. Select the OBS folder that contains `bin\64bit\obs64.exe`.
+6. Start OBS, select a video source, open **Filters**, and add the **Auto Framing** video filter.
 
-The installer supports the standard Program Files installation, local custom installation paths, local portable OBS
-roots, and prepared local development/runtime roots. UNC paths and mapped network-drive OBS roots are not supported.
-It refuses an invalid or network directory and never creates a fake OBS installation. It also refuses installation,
-upgrade, repair, and uninstallation while `obs64.exe` is running.
+Windows lists the installation as `Auto Framing For OBS`, or `Auto Framing For OBS (DirectML)` for the DirectML
+edition.
 
-`RedirectionGuard=yes` is explicitly enabled as defense-in-depth against unprivileged NTFS junction and symbolic-link
+The installer supports the standard Program Files installation, local custom installation folders, local portable OBS
+folders and prepared local development or runtime folders. UNC paths and mapped network drives are not supported. It
+refuses a folder without `bin\64bit\obs64.exe` and never creates a fake OBS installation. It also refuses to install,
+upgrade, repair or uninstall while `obs64.exe` is running.
+
+`RedirectionGuard=yes` is enabled as defense-in-depth against unprivileged NTFS junction and symbolic-link
 redirection. This mitigation does not make every filesystem or junction attack impossible.
 
-For unattended installation into a user-writable portable or test root, pass `/CURRENTUSER` together with Inno
-Setup's silent options and `/DIR=<OBS root>`. Program Files installations keep the default administrator requirement.
-Silent validation failures return a nonzero process exit code.
+For an unattended installation into a user-writable portable or test folder, pass `/CURRENTUSER` together with Inno
+Setup's silent options and `/DIR=<OBS root>`. Program Files installations keep the administrator requirement. Silent
+validation failures return a nonzero exit code.
 
-The v0.2.0 installer is currently unsigned. Windows SmartScreen may warn about an unsigned new application; verify
-the downloaded SHA-256 checksum and that the file came from the project’s GitHub Release before continuing.
+The installers are not code-signed. Windows SmartScreen may warn about an unrecognized application; check the SHA-256
+checksum and that the file came from the project's GitHub Release before you continue.
 
 ## Portable or manual ZIP
 
 1. Close OBS Studio.
-2. Find the OBS root containing `bin\64bit\obs64.exe`.
-3. Extract `obs-auto-framing-v0.2.0-windows-x64.zip` into that root.
-4. Start OBS and add the `Auto Framing` video filter.
+2. Find the OBS folder that contains `bin\64bit\obs64.exe`.
+3. Extract the ZIP for your edition into that folder.
+4. Start OBS and add the **Auto Framing** video filter.
 
-The release ZIP installs this runtime layout:
+Both ZIPs install these files:
 
 ```text
 obs-plugins\64bit\obs-auto-framing.dll
@@ -41,73 +54,110 @@ obs-plugins\64bit\onnxruntime.dll
 data\obs-plugins\obs-auto-framing\effects\crop.effect
 data\obs-plugins\obs-auto-framing\locale\en-US.ini
 data\obs-plugins\obs-auto-framing\models\yolox_tiny.onnx
+data\obs-plugins\obs-auto-framing\licenses\onnxruntime\LICENSE
+data\obs-plugins\obs-auto-framing\licenses\onnxruntime\ThirdPartyNotices.txt
 ```
 
-The ZIP also contains `README.md`, `LICENSE`, `SECURITY.md`, `docs\install.md`, `docs\troubleshooting.md`, and
-`THIRD_PARTY_NOTICES.md`.
+The DirectML ZIP carries the DirectML build of `onnxruntime.dll` and adds:
 
-## Upgrade behavior
+```text
+obs-plugins\64bit\DirectML.dll
+obs-plugins\64bit\onnxruntime_providers_shared.dll
+data\obs-plugins\obs-auto-framing\licenses\directml\LICENSE.txt
+data\obs-plugins\obs-auto-framing\licenses\directml\LICENSE-CODE.txt
+data\obs-plugins\obs-auto-framing\licenses\directml\ThirdPartyNotices.txt
+```
 
-The installer uses one stable AppId across public versions and remembers the selected OBS root. Repair or upgrade
-defaults to that same standard, custom, or portable root and validates it again before writing. Silent repair fails
-if a remembered root is no longer valid unless `/DIR=<valid OBS root>` is supplied.
+Each ZIP also has `README.md`, `LICENSE`, `SECURITY.md`, `THIRD_PARTY_NOTICES.md`, `docs\install.md` and
+`docs\troubleshooting.md` at its top level, so extracting into the OBS folder places them there. OBS does not use
+them. The installers put the same documents under `data\obs-plugins\obs-auto-framing\docs`.
 
-Installing v0.2.0 over the exact published v0.1.1 manual ZIP layout recognizes the verified v0.1.1 hashes for the
-plugin DLL, effect, locale, YOLOX-Tiny model, and shared runtime. The v0.2.0 replacements for the four non-shared
-plugin files become installer-owned and are removable on uninstall. OBS scenes, profiles, source settings, and
-plugin configuration are not removed.
+## Upgrades
 
-The runtime upgrade harness verifies the exact published archive name
-`obs-auto-framing-v0.1.1-windows-x64.zip` and SHA-256
-`8cff523c196b48c38b77847e9e9721e926eeea94b4956b95eedacab73dc38f19` before it creates or modifies a test root.
+The installers use one stable AppId across public versions and remember the selected OBS folder. Repair and upgrade
+default to that folder and check it again before writing. A silent repair fails when the remembered folder is no
+longer valid, unless `/DIR=<valid OBS root>` is supplied.
 
-`obs-plugins\64bit\onnxruntime.dll` is treated as shared. An identical pre-existing runtime is reused. The installer
-also recognizes the exact runtime published in the v0.1.1 public ZIP and replaces it as the documented compatibility
-decision for that supported upgrade. Any other differing runtime stops installation with a compatibility message
-instead of being silently replaced. A recognized v0.1.1 or otherwise pre-existing runtime remains classified as
-shared/pre-existing and is preserved on uninstall. A runtime first created by this installer is removable only while
-its hash still matches the compiled installed hash.
+The v0.3.0 installers upgrade:
 
-Every expected destination is classified before any payload write. An existing non-shared file that is neither
-proven by a complete valid installer manifest nor an exact recognized public package file is rejected as unknown or
-locally modified. The installer does not overwrite or back up that file; it leaves the entire payload unchanged.
+- an installation made by the v0.2.0 installer;
+- the exact files of the published v0.1.1 and v0.2.0 ZIPs, which setup recognizes by their SHA-256 hashes;
+- an installation of either v0.3.0 edition;
+- the files of the same edition's v0.3.0 ZIP. The two editions' plugin and runtime files differ, so to move a manual
+  ZIP install to the other edition, first run the installer of the edition you extracted, then the other edition's
+  installer.
+
+After an upgrade from a manual ZIP install, setup owns the plugin's own files and can remove them on uninstall. The
+shared runtime files described below count as pre-existing and stay on uninstall. OBS scenes, profiles, source
+settings and plugin configuration are never removed.
+
+Every destination file is checked before anything is written. A file that is neither recorded by a valid installation
+record nor an exact file of a recognized public package stops setup as unknown or locally modified. Setup does not
+overwrite or back up that file and leaves every payload file unchanged. Move such files out of the OBS folder, then
+run setup again.
+
+`onnxruntime.dll`, and in the DirectML edition `DirectML.dll` and `onnxruntime_providers_shared.dll`, live in OBS's
+shared `obs-plugins\64bit` folder and are treated as shared. An identical existing file is reused. A recognized file
+from an earlier public release is replaced. Any other version stops setup instead of being silently replaced, because
+another plugin may depend on it. A shared file that existed before Auto Framing For OBS installed it is kept on
+uninstall.
+
+## Switching editions
+
+Run the other edition's installer on the same OBS folder. It replaces the installed edition:
+
+- From CPU to DirectML, setup replaces `onnxruntime.dll` with the DirectML build and adds the DirectML files.
+- From DirectML to CPU, setup installs the CPU runtime and removes `DirectML.dll`,
+  `onnxruntime_providers_shared.dll` and the DirectML licence files, but only files that setup created and that are
+  unchanged. It keeps any of them that existed before or were changed since, and records each decision in the setup
+  log. Switching never stops because of these files.
+
+Filters keep their saved settings. A filter set to GPU processing runs on the CPU in the CPU edition, and its
+Processing line says that GPU processing is not available in this package.
+
+For manual ZIP installs, extract the other edition's ZIP over the existing files. When going from DirectML to CPU,
+`DirectML.dll`, `onnxruntime_providers_shared.dll` and the `licenses\directml` folder stay behind; remove them if no
+other OBS plugin uses them.
 
 ## Default model policy
 
-The normal installer and ZIP contain only `yolox_tiny.onnx`. YOLOX-Nano, YOLOX-S, and compatible custom YOLOX models
-remain optional. This release does not include YOLO26 or pose models.
+Every package contains only `yolox_tiny.onnx`. YOLOX-Nano, YOLOX-S and compatible custom YOLOX models remain
+optional; see the [README](../README.md#build).
 
-Recommended first settings:
+Recommended first settings, which new filters already use:
 
+- Auto Framing: on
+- Preset: `Presenter Smooth` (Headroom framing)
+- Processing: `CPU`
 - Detection Model: `Balanced - YOLOX-Tiny`
 - Tracking Algorithm: `ByteTrack`
-- Framing Preset: `Headroom` or `Presenter Smooth`
+- Subject Lock Mode: `Lock Current Person`
 
 ## Uninstall
 
-Installer users can remove Auto Framing For OBS through Windows Installed Apps or the generated uninstaller under:
+Close OBS first. Remove Auto Framing For OBS through Windows **Installed apps**, or run the uninstaller under:
 
 ```text
 <ObsRoot>\data\obs-plugins\obs-auto-framing\installer
 ```
 
-Close OBS first. Uninstall candidates come only from the 11-file payload descriptor compiled into the installer.
-Manifest paths, IDs, file counts, hashes, and shared/removal classifications are checked against that descriptor and
-never select deletion targets. A file is removed only when the complete manifest is valid, its fixed allowlisted
-path and compiled installed hash agree, its current hash is unchanged, and its recorded provenance permits removal.
+The uninstaller works only from the payload list compiled into it; the installation record cannot add deletion
+targets. A file is removed only when the record is complete and valid, the file's path and hash match what setup
+installed, and setup created it. The uninstaller keeps:
 
-If any manifest metadata or record is missing, malformed, swapped, duplicated, or changed, the uninstaller logs the
-validation reason and preserves every payload file. It also preserves modified files and all pre-existing files,
-including a pre-existing or subsequently changed shared ONNX Runtime. Empty Auto Framing For OBS-owned directories are
-removed only after valid cleanup; generic OBS directories are never recursively deleted.
+- every payload file when the record is missing, incomplete or changed, and logs the reason;
+- files changed since installation;
+- files that existed before installation, including a shared runtime that was already there.
 
-ZIP installations require manual removal. Close OBS, remove
-`obs-plugins\64bit\obs-auto-framing.dll` and `data\obs-plugins\obs-auto-framing`, and remove
-`obs-plugins\64bit\onnxruntime.dll` only when no other OBS plugin depends on it.
+After cleanup it removes the record and the empty Auto Framing For OBS folders. It never deletes generic OBS folders.
 
-## Development/runtime installation
+For a ZIP install, close OBS and remove `obs-plugins\64bit\obs-auto-framing.dll` and
+`data\obs-plugins\obs-auto-framing`. Remove `obs-plugins\64bit\onnxruntime.dll`, and for the DirectML edition
+`DirectML.dll` and `onnxruntime_providers_shared.dll`, only when no other OBS plugin depends on them.
 
-For local testing against an OBS build runtime:
+## Development and runtime installation
+
+For local testing against an OBS build or runtime folder:
 
 ```powershell
 .\scripts\install_to_obs.ps1 `
@@ -115,5 +165,5 @@ For local testing against an OBS build runtime:
     -ObsRuntimeRoot <ObsRuntimeRoot>
 ```
 
-`install_to_obs.ps1` is for local testing. `scripts\package_release.ps1` and `scripts\build_installer.ps1` create
-public release artifacts.
+`install_to_obs.ps1` is for local testing only. `scripts\package_release.ps1` and `scripts\build_installer.ps1` create
+the release files; see the [release layout](release_layout.md).

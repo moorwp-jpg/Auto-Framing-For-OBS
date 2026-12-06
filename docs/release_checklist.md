@@ -1,58 +1,68 @@
-# v0.2.0 Preview release checklist
+# v0.3.0 Preview release checklist
 
 Use this checklist first on the release-preparation PR, then repeat it against artifacts built from the merged public
-`main`. Do not tag or publish from a feature branch.
+`main`. Do not tag or publish from a feature branch. Run every script with PowerShell 7 (`pwsh -NoProfile -File`).
+Record what was run; never mark a manual OBS check as done unless it was performed.
 
 ## Repository and verification
 
-- [ ] Confirm `buildspec.json` reports `0.2.0` and `Preview`.
+- [ ] Confirm `buildspec.json` reports `0.3.0` and `Preview`.
 - [ ] Confirm the working tree is clean and public `main` matches `origin/main`.
-- [ ] Run canonical RelWithDebInfo verification.
-- [ ] Run canonical Debug verification.
-- [ ] Build the full public plugin with MSVC.
-- [ ] Confirm the compiled plugin reports `0.2.0 Preview`.
-- [ ] Run `scripts\test_package_policy.ps1`.
-- [ ] Run `scripts\test_installer_policy.ps1`.
-- [ ] Run `scripts\test_publish_release_policy.ps1`.
+- [ ] Run `scripts/verify_repo.ps1 -Clean` (RelWithDebInfo) and with `-BuildConfig Debug`.
+- [ ] Build the full public plugin with MSVC for both editions: the CPU build against `third_party/onnxruntime` and the
+      DirectML build against the runtime staged by `download_onnxruntime_directml.ps1`.
+- [ ] Confirm both builds report `0.3.0 Preview (public build, commit <commit>)` with no `-dirty` suffix.
+- [ ] Confirm `scripts/artifact_manifest.json` pins match the downloaded ONNX Runtime, DirectML and YOLOX-Tiny files.
 
-## Package and installer
+## Packages and installers
 
-- [ ] Run `scripts\package_release.ps1`.
-- [ ] Confirm the ZIP and staging match the allowlist in `docs\release_layout.md`.
-- [ ] Confirm YOLOX-Tiny is present and Nano, S, YOLO26, pose, private assets, sources, PDBs, and nested archives are absent.
-- [ ] Run `scripts\build_installer.ps1` with Inno Setup 6.7.3 or newer; record the detected compiler path and version.
-- [ ] Confirm `RedirectionGuard=yes`, `AllowUNCPath=no`, and `AllowNetworkDrive=no` remain explicit.
-- [ ] Confirm the installer is unsigned unless an actual code-signing step was completed.
-- [ ] Record SHA-256 hashes for the ZIP and installer.
+- [ ] Run `scripts/package_release.ps1` for the CPU build and `scripts/package_release.ps1 -BuildDir <dml build>
+      -IncludeDirectML` for the DirectML build.
+- [ ] Confirm both ZIPs and staging folders match the 13-file and 18-file layouts in `docs/release_layout.md`.
+- [ ] Confirm YOLOX-Tiny is present and YOLOX-Nano, YOLOX-S, non-YOLOX or pose models, sources, PDBs and nested
+      archives are absent.
+- [ ] Confirm the ONNX Runtime licence files are in both ZIPs and the DirectML licence files are in the DirectML ZIP.
+- [ ] Confirm `LICENSE` contains the additional permission for ONNX Runtime and DirectML, and `THIRD_PARTY_NOTICES.md`
+      lists every bundled runtime.
+- [ ] Run `scripts/build_installer.ps1` with Inno Setup 6.7.3 or newer; record the detected compiler path and version.
+- [ ] Confirm `RedirectionGuard=yes`, `AllowUNCPath=no` and `AllowNetworkDrive=no` remain explicit.
+- [ ] Confirm the installers are unsigned unless an actual code-signing step was completed.
+- [ ] Record SHA-256 hashes and sizes for both ZIPs and both installers.
 
-## Runtime validation
+## Installer runtime validation
 
-- [ ] Clean install into a disposable OBS 32.1.2 root.
-- [ ] Reject a root without `bin\64bit\obs64.exe` and confirm no files were written.
-- [ ] Reject install while `obs64.exe` is running.
-- [ ] Reinstall/repair v0.2.0 without duplicate or nested paths.
-- [ ] Upgrade the v0.1.1 public manual layout while preserving OBS configuration.
-- [ ] Uninstall that upgrade and confirm the plugin DLL, effect, locale, Tiny model, and installer docs are gone.
-- [ ] Reject unknown or modified plugin, effect, and model files before any payload write.
-- [ ] Tamper the manifest path to `bin\64bit\obs64.exe`; confirm uninstall preserves every payload and OBS file.
-- [ ] Repair a custom path containing spaces without `/DIR`; confirm the remembered root and ownership are retained.
-- [ ] Reject UNC and mapped network-drive roots before any payload write; retain local custom and portable support.
-- [ ] Confirm the runtime harness validates the exact published v0.1.1 ZIP SHA-256 before extracting it.
-- [ ] Confirm a different pre-existing ONNX Runtime is not silently replaced.
-- [ ] Uninstall only hash-proven plugin-owned files.
-- [ ] Preserve pre-existing and modified shared ONNX Runtime files.
-- [ ] Confirm OBS and unrelated files remain functional after uninstall.
-- [ ] Validate silent install and uninstall success and failure exit codes.
-- [ ] Confirm the Auto Framing filter appears, YOLOX-Tiny initializes, Runtime Statistics are coherent, and video tests pass.
+Use disposable portable OBS folders only, never a real OBS installation.
+
+- [ ] Run `scripts/test_installer_runtime.ps1` and keep its result file.
+- [ ] Confirm it covered clean installs of both editions, repair, upgrade from the v0.2.0 installer and from the
+      v0.1.1 and v0.2.0 ZIP layouts, CPU to DirectML and DirectML to CPU switching, and uninstall of both editions.
+- [ ] Confirm a folder without `bin\64bit\obs64.exe`, a running `obs64.exe`, UNC and mapped network-drive folders,
+      unknown or modified plugin files, a different shared runtime and a tampered ownership record are refused or
+      preserved as documented, with no payload written.
+- [ ] Confirm uninstall removes only hash-proven files that setup created and keeps pre-existing and modified files.
+- [ ] Confirm silent install and uninstall success and failure exit codes.
+
+## Manual OBS validation
+
+- [ ] Install each edition with its installer into a test OBS folder and follow `docs/runtime_test_plan.md`.
+- [ ] Confirm the Auto Framing filter appears, YOLOX-Tiny starts on the CPU, Runtime Statistics are coherent, and
+      the framing controls and hotkeys work.
+- [ ] In the DirectML edition, confirm GPU processing starts on the expected GPU, or falls back to the CPU with a clear
+      reason.
+- [ ] Confirm OBS closes normally after each test.
+- [ ] After uninstalling, confirm OBS and unrelated plugins still work and no empty Auto Framing For OBS folders remain.
 
 ## Release dry run and post-merge publication
 
-- [ ] Review `docs\release_notes\v0.2.0.md`.
-- [ ] Confirm all workflow `uses:` entries remain full-SHA pinned and use Node.js 24-compatible actions.
-- [ ] Run `scripts\publish_release.ps1 -NoAuthCheck` and confirm all four assets, exact `--target`, and exact `--repo` appear.
+- [ ] Review `docs/release_notes/v0.3.0.md`.
+- [ ] Confirm all workflow `uses:` entries remain full-SHA pinned and use Node.js 24 actions.
+- [ ] Run `scripts/publish_release.ps1 -NoAuthCheck` and confirm all eight assets in order, the exact `--target` and
+      the exact `--repo`.
 - [ ] Merge only after PR review; do not merge automatically.
-- [ ] Rebuild and retest exact final artifacts from merged `main`.
-- [ ] Confirm publishing fetches `origin main --tags` and direct remote `main` equals the validated local `HEAD`.
-- [ ] Run `scripts\publish_release.ps1 -Publish -Draft`.
-- [ ] Inspect tag `v0.2.0`, title `Auto Framing For OBS v0.2.0 Preview`, prerelease status, notes, sizes, and all hashes.
+- [ ] Rebuild and retest the exact final artifacts from merged `main`.
+- [ ] Confirm publishing fetches `origin main --tags` and that the direct remote `main` equals the validated local
+      `HEAD`.
+- [ ] Run `scripts/publish_release.ps1 -Publish -Draft`.
+- [ ] Inspect tag `v0.3.0`, title `Auto Framing For OBS v0.3.0 Preview`, prerelease status, notes, sizes and all
+      hashes.
 - [ ] Publish the draft only after final maintainer review.
