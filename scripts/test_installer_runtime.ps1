@@ -230,6 +230,46 @@ function Assert-ContentFolders([Collections.IDictionary]$After) {
     }
 }
 
+function Wait-UninstallSecondPhase([string]$LogPath, [string]$Label) {
+    # The uninstaller's first process exits before its second phase deletes unins000.exe and the folders that Inno
+    # Setup recorded. The second phase writes "Log closed." last, so wait for that line before reading the root.
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    while ($true) {
+        $lastLine = $null
+        try {
+            $stream = [IO.File]::Open($LogPath, [IO.FileMode]::Open, [IO.FileAccess]::Read,
+                [IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete)
+            $reader = [IO.StreamReader]::new($stream)
+            try { $lastLine = @($reader.ReadToEnd() -split '\r?\n' | Where-Object { $_.Trim() }) | Select-Object -Last 1 }
+            finally { $reader.Dispose() }
+        }
+        catch [IO.IOException] { }
+        if ($lastLine -and $lastLine.TrimEnd().EndsWith("Log closed.", [StringComparison]::Ordinal)) {
+            return [Math]::Round($clock.Elapsed.TotalSeconds, 3)
+        }
+        Assert-ObsStopped
+        if ($clock.Elapsed.TotalSeconds -ge $ProcessTimeoutSeconds) {
+            throw "$Label uninstaller did not finish within $ProcessTimeoutSeconds seconds after its first process exited. Log: $LogPath"
+        }
+        Start-Sleep -Milliseconds 100
+    }
+}
+
+function Assert-UninstallFolders([Collections.IDictionary]$After, [string]$Label) {
+    # The installer folder remains only with a preserved installation record, and the plugin data folder only when
+    # that record or another file remains in it.
+    $recordKept = $null -ne $After.manifestText
+    $prefix = $pluginData + '\'
+    $filesKept = [bool]@($After.payload.Keys | Where-Object { $_.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) }).Count
+    if ($After.installerFolderExists -ne $recordKept -or
+        ($recordKept -and ($After.installerFiles -join "|") -cne "install-manifest.ini")) {
+        throw "$Label left the installer folder in an unexpected state: exists $($After.installerFolderExists), files [$($After.installerFiles -join ', ')]."
+    }
+    if ($After.pluginDataFolderExists -ne ($recordKept -or $filesKept)) {
+        throw "$Label left the plugin data folder in an unexpected state: exists $($After.pluginDataFolderExists), files kept $filesKept."
+    }
+}
+
 function Assert-LogLine([string]$Path, [string]$Prefix, [string]$Suffix = "") {
     $match = Get-Content -LiteralPath $Path | Where-Object {
         $_.Contains($Prefix, [StringComparison]::Ordinal) -and $_.TrimEnd().EndsWith($Suffix, [StringComparison]::OrdinalIgnoreCase)
@@ -244,7 +284,7 @@ function Invoke-MatrixStep($Step, $Scenario, [int]$Index, [Collections.IDictiona
     $label = "$($Scenario.id) step $Index $action"
     $observation = [ordered]@{
         action = $action; target = $Step.target; omitDir = $Step.omitDir; expectSuccess = $Step.expectSuccess
-        exitCode = $null; log = $null; after = $null
+        exitCode = $null; log = $null; secondPhaseComplete = $null; secondPhaseSeconds = $null; after = $null
     }
     $Scenario.steps.Add($observation)
     $timer = [Diagnostics.Stopwatch]::StartNew()
@@ -254,6 +294,7 @@ function Invoke-MatrixStep($Step, $Scenario, [int]$Index, [Collections.IDictiona
     $expectedManifest = $null
     $preservedLogs = [Collections.Generic.List[object]]::new()
     $checkDirs = $false
+    $legacy = $false
     $edition = $null
 
     try {
@@ -278,6 +319,12 @@ function Invoke-MatrixStep($Step, $Scenario, [int]$Index, [Collections.IDictiona
                 $text = [Text.Encoding]::ASCII.GetBytes("arbitrary DLL fixture")
                 [IO.File]::WriteAllBytes((Resolve-InstallerTargetPath $root $relative), $text)
                 $expected[$relative] = Get-BytesDigest $text
+            }
+            '^write-user-file$' {
+                $relative = "$pluginData\user-notes.txt"
+                $bytes = [Text.Encoding]::ASCII.GetBytes("notes kept by the user")
+                [IO.File]::WriteAllBytes((Resolve-InstallerTargetPath $root $relative), $bytes)
+                $expected[$relative] = Get-BytesDigest $bytes
             }
             '^modify-file$' {
                 $target = Resolve-InstallerTargetPath $root $Step.target
@@ -378,6 +425,10 @@ function Invoke-MatrixStep($Step, $Scenario, [int]$Index, [Collections.IDictiona
                     }
                 }
                 $observation.exitCode = Invoke-RuntimeProcess -Exe $exe -Arguments $args -LogPath $logPath
+                if ($action -ceq "uninstall") {
+                    $observation.secondPhaseSeconds = Wait-UninstallSecondPhase -LogPath $logPath -Label $label
+                    $observation.secondPhaseComplete = $true
+                }
             }
             default { throw "Unknown runtime test step: $action" }
         }
@@ -430,6 +481,7 @@ function Invoke-MatrixStep($Step, $Scenario, [int]$Index, [Collections.IDictiona
             throw "$label changed OBS or the unrelated marker."
         }
         if ($checkDirs) { Assert-ContentFolders $after }
+        if ($action -ceq "uninstall" -and -not $legacy) { Assert-UninstallFolders $after $label }
         foreach ($entry in $preservedLogs) { Assert-LogLine $logPath $entry[0] $entry[1] }
         if ($action -ceq "uninstall" -and @(Get-UninstallRegistration).Count) {
             throw "$label left an AppId uninstall entry."
@@ -508,6 +560,11 @@ $matrix = @(
         New-Step "seed-shared-directml-runtime"
         New-Step "install-directml" $true
         New-Step "install-cpu" $true -OmitDir $true
+        New-Step "uninstall" $true
+    ) }
+    @{ id = "S14"; slug = "user file kept"; steps = @(
+        New-Step "install-cpu" $true
+        New-Step "write-user-file"
         New-Step "uninstall" $true
     ) }
     @{ id = "R01"; slug = "unknown plugin"; steps = @(

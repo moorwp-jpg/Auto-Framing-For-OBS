@@ -82,6 +82,12 @@ WelcomeLabel2=This will install [name/ver] into a local OBS Studio folder.%n%nTh
 SelectDirDesc=Choose the OBS Studio Windows x64 root
 SelectDirLabel3=Select a local OBS Studio root that contains bin\64bit\obs64.exe. Standard, custom, portable, and prepared local runtime roots are supported.
 
+; The ownership record is written before Inno Setup creates these folders, so it would not record them itself.
+; uninsalwaysuninstall removes them on uninstall, and only when they are empty.
+[Dirs]
+Name: "{app}\data\obs-plugins\{#PluginName}"; Flags: uninsalwaysuninstall
+Name: "{app}\data\obs-plugins\{#PluginName}\installer"; Flags: uninsalwaysuninstall
+
 [Files]
 Source: "{#StagingRoot}\obs-plugins\64bit\obs-auto-framing.dll"; DestDir: "{app}\obs-plugins\64bit"; Flags: ignoreversion uninsneveruninstall; Check: ShouldInstallPayload(0)
 Source: "{#StagingRoot}\obs-plugins\64bit\onnxruntime.dll"; DestDir: "{app}\obs-plugins\64bit"; Flags: ignoreversion uninsneveruninstall; Check: ShouldInstallPayload(1)

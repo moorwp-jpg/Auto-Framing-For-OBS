@@ -380,6 +380,14 @@ try {
             throw "Installer script is missing local-root enforcement: $requiredText"
         }
     }
+    $dirsBlock = @(
+        "[Dirs]"
+        'Name: "{app}\data\obs-plugins\{#PluginName}"; Flags: uninsalwaysuninstall'
+        'Name: "{app}\data\obs-plugins\{#PluginName}\installer"; Flags: uninsalwaysuninstall'
+    ) -join "`n"
+    if (-not ($installerScriptText -replace "`r`n", "`n").Contains("`n$dirsBlock`n")) {
+        throw "Installer script must record the plugin data and installer folders for removal when they are empty."
+    }
 
     foreach ($injectedPath in @(
         "..\outside.dll", "data\..\outside.dll", "C:\outside.dll",
