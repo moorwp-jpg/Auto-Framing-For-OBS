@@ -15,7 +15,8 @@ hashes and sizes live in `scripts/artifact_manifest.json`; this page does not re
 
 The plugin itself is licensed under GPL-2.0-or-later, with an additional permission for combining it with ONNX Runtime
 and DirectML (see [LICENSE](../LICENSE)). [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) ships in every package,
-and the ONNX Runtime and DirectML licence files ship under `data/obs-plugins/obs-auto-framing/licenses/`.
+and the ONNX Runtime and DirectML licence files ship under `data/obs-plugins/obs-auto-framing/licenses/`. The notices
+file includes the Apache-2.0 licence text for the YOLOX models.
 
 ## Build and runtime dependencies (not shipped)
 
