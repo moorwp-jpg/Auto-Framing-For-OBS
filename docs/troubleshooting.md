@@ -64,10 +64,14 @@ If OBS still reports a missing DLL, make sure you installed into the same OBS fo
 
 ## Missing Model File
 
-For bundled model qualities, the plugin resolves the selected model in this order:
+For bundled model qualities, the plugin loads the selected model from its data folder:
 
-1. Plugin data path: `<ObsRuntimeRoot>\data\obs-plugins\obs-auto-framing\models\<model file>`.
-2. Development path: `data\models\<model file>` from the build project.
+```text
+<ObsRuntimeRoot>\data\obs-plugins\obs-auto-framing\models\<model file>
+```
+
+A development build configured with `-DAUTO_FRAMING_DEVELOPMENT_MODEL_FALLBACK=ON` also looks in `data\models` of the
+build project. Release packages are built without that option.
 
 The bundled model filenames are:
 
@@ -77,8 +81,8 @@ The bundled model filenames are:
 
 Custom ONNX uses only the Custom Model Path selected in the filter settings.
 
-If no model exists, OBS should not crash. The filter status shows `Model missing`, and the log includes the failed
-model path resolution. Every v0.3.0 Preview installer and ZIP includes `yolox_tiny.onnx`.
+If no model exists, OBS should not crash. The filter status shows `Model missing`, and the crop eases back to the full
+frame. Every v0.3.0 Preview installer and ZIP includes `yolox_tiny.onnx`.
 
 ## crop.effect Not Loading
 

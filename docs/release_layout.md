@@ -50,8 +50,9 @@ data\obs-plugins\obs-auto-framing\licenses\directml\ThirdPartyNotices.txt
 
 Each ZIP gets a `<zip>.sha256` file with `<hash> *<file name>` and no trailing newline. Every package contains only
 YOLOX-Tiny. `-IncludeNano` and `-IncludeSmall` remain available for intentional non-default ZIPs, but those outputs
-are not valid installer input. Unexpected files, build artifacts such as `.pdb` or `.exe` files, blocked folders and
-reparse points stop packaging, and a ZIP that fails its layout or pin checks is removed.
+are not valid installer input. Unexpected files, build artifacts such as `.pdb` or `.exe` files, blocked folders,
+reparse points and a plugin DLL that contains a local folder path (a user profile path, the project folder or the
+build folder) stop packaging, and a ZIP that fails its layout or pin checks is removed.
 
 ## Installers
 

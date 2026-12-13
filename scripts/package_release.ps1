@@ -214,6 +214,49 @@ function Validate-StagedFiles {
     }
 }
 
+function Assert-NoLocalBuildPath {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Path,
+
+        [Parameter(Mandatory = $true)]
+        [System.Collections.IDictionary]$Folders
+    )
+
+    # Search the bytes as ASCII text and as UTF-16LE text at both byte offsets.
+    $bytes = [System.IO.File]::ReadAllBytes($Path)
+    $texts = @([System.Text.Encoding]::Latin1.GetString($bytes))
+    if ($bytes.Length -ge 2) {
+        $texts += [System.Text.Encoding]::Unicode.GetString($bytes)
+        $texts += [System.Text.Encoding]::Unicode.GetString($bytes, 1, $bytes.Length - 1)
+    }
+
+    $found = [System.Collections.Generic.List[string]]::new()
+    if (@($texts | Where-Object { $_ -match '(?i)[a-z]:[\\/]users[\\/]' }).Count -gt 0) {
+        $found.Add("user profile path")
+    }
+    foreach ($name in $Folders.Keys) {
+        $folder = [System.IO.Path]::GetFullPath([string]$Folders[$name]).TrimEnd('\', '/')
+        $variants = @($folder.Replace('/', '\'), $folder.Replace('\', '/'))
+        $hit = $false
+        foreach ($text in $texts) {
+            foreach ($variant in $variants) {
+                if ($text.IndexOf($variant, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                    $hit = $true
+                }
+            }
+        }
+        if ($hit) {
+            $found.Add([string]$name)
+        }
+    }
+
+    if ($found.Count -gt 0) {
+        $relativePath = Format-RelativePathForDisplay -Root $script:StagingRoot -Path $Path
+        throw "Package validation failed; the plugin DLL contains a local build path ($($found -join ', ')): $relativePath. Configure the build without AUTO_FRAMING_DEVELOPMENT_MODEL_FALLBACK and rebuild."
+    }
+}
+
 function Validate-ZipEntries {
     param(
         [Parameter(Mandatory = $true)]
@@ -490,6 +533,10 @@ if ($null -ne $testInjection) {
 }
 
 Validate-StagedFiles -Root $StagingRoot -ExpectedRelativePaths $expectedLayout
+Assert-NoLocalBuildPath -Path (Join-Path $StagingRoot "obs-plugins\64bit\$pluginName.dll") -Folders ([ordered]@{
+    "project folder" = $ProjectRoot
+    "build folder" = $buildRoot
+})
 Assert-PackagedArtifactPins -Root $StagingRoot -PluginName $pluginName -IncludeDirectML:$IncludeDirectML
 
 Remove-ReleaseOutputWithSidecar -Path $zipPath -OutputRoot $outputDirResolved

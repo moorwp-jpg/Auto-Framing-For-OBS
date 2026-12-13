@@ -175,6 +175,11 @@ and create the CPU ZIP in one clean environment, run:
 add more models to `data\models`. The build fails early if ONNX Runtime, the YOLOX-Tiny model, or the OBS development
 files are missing. CMake copies `onnxruntime.dll` beside the plugin binary.
 
+The plugin loads models from its folder in the OBS data directory, where `install_to_obs.ps1` and the release
+packages put them. For a development build that also loads models straight from `data\models`, configure with
+`-DAUTO_FRAMING_DEVELOPMENT_MODEL_FALLBACK=ON`. Such a build stores that folder's path in the plugin, so release
+packaging rejects it.
+
 `import_obs_dev_files.ps1` needs both the OBS source tree and its Windows build directory. It copies the `libobs`
 headers to `third_party/obs/include/libobs`, the configuration headers (`obs-config.h` and the generated
 `obsconfig.h`), and `obs.lib` to `third_party/obs/lib/obs.lib`. A regular OBS Studio installation does not include
@@ -213,7 +218,8 @@ pwsh -NoProfile -File .\scripts\package_release.ps1 -BuildDir build-dml -Include
 
 The script uses `RelWithDebInfo` when available and falls back to `Release` when no build configuration is given. It
 checks the runtime files against their pins and against the build's ONNX Runtime folder, rejects unexpected files and
-build artifacts such as `.pdb` or `.exe` files, verifies the ZIP layout and writes a SHA-256 checksum next to the ZIP.
+build artifacts such as `.pdb` or `.exe` files and a plugin DLL that contains a local folder path, verifies the ZIP
+layout and writes a SHA-256 checksum next to the ZIP.
 YOLOX-Tiny is always included. `-IncludeNano` and `-IncludeSmall` add YOLOX-Nano or YOLOX-S for intentional
 non-default ZIPs, which the installers do not accept.
 

@@ -16,6 +16,8 @@ set(ONNXRUNTIME_ROOT
 set(DEFAULT_YOLOX_MODEL_DIR
     "${CMAKE_CURRENT_SOURCE_DIR}/data/models"
     CACHE PATH "Directory containing bundled YOLOX ONNX models")
+option(AUTO_FRAMING_DEVELOPMENT_MODEL_FALLBACK
+       "Development only: also load models from DEFAULT_YOLOX_MODEL_DIR, which stores that path in the plugin" OFF)
 set(OBS_DEV_ROOT
     "${CMAKE_CURRENT_SOURCE_DIR}/third_party/obs"
     CACHE PATH "Project-local OBS development files with include/ and lib/ folders")
@@ -173,8 +175,14 @@ if(BUILD_PLUGIN)
             PLUGIN_BUILD_LABEL="${_build_label}"
             PLUGIN_BUILD_PHASE="${_build_phase}"
             PLUGIN_BUILD_VISIBILITY="${_build_visibility}"
-            HAVE_ONNXRUNTIME=1
-            DEFAULT_YOLOX_MODEL_DIR="${DEFAULT_YOLOX_MODEL_DIR}")
+            HAVE_ONNXRUNTIME=1)
+    if(AUTO_FRAMING_DEVELOPMENT_MODEL_FALLBACK)
+        target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE DEFAULT_YOLOX_MODEL_DIR="${DEFAULT_YOLOX_MODEL_DIR}")
+    endif()
+    if(MSVC)
+        # Record only the PDB file name in the plugin binary, not the build folder.
+        target_link_options(${CMAKE_PROJECT_NAME} PRIVATE "/PDBALTPATH:$<TARGET_PDB_FILE_NAME:${CMAKE_PROJECT_NAME}>")
+    endif()
 
     if(ENABLE_FRONTEND_API)
         find_package(obs-frontend-api REQUIRED)

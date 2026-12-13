@@ -258,6 +258,31 @@ try {
     }
     Invoke-FixturePackage ($cpuArgs + @("-TestOmitTiny")) "Missing staged Tiny model" 'missing expected file: .*yolox_tiny\.onnx'
 
+    $pluginFixture = Join-Path $cpuBuild "bin/RelWithDebInfo/$plugin.dll"
+    $pluginFixtureBytes = [IO.File]::ReadAllBytes($pluginFixture)
+    $cpuZipHash = (Get-FileHash -LiteralPath $cpuZip).Hash
+    try {
+        $pathCases = @(
+            @{ name = "user profile path"; kind = "user profile path"; bytes = [Text.Encoding]::ASCII.GetBytes("plugin C:\Users\fixture\build\bin\RelWithDebInfo\$plugin.pdb") }
+            @{ name = "UTF-16 user profile path"; kind = "user profile path"; bytes = [Text.Encoding]::Unicode.GetBytes("plugin d:/USERS/fixture/data/models") }
+            @{ name = "UTF-16 path at an odd offset"; kind = "user profile path"; bytes = [byte[]](@([byte]0x41) + [Text.Encoding]::Unicode.GetBytes("C:\Users\fixture")) }
+            @{ name = "project folder"; kind = "project folder"; bytes = [Text.Encoding]::ASCII.GetBytes("plugin " + $fixtureRoot.Replace('\', '/').ToUpperInvariant() + "/data/models") }
+            @{ name = "build folder"; kind = "build folder"; bytes = [Text.Encoding]::ASCII.GetBytes("plugin " + $cpuBuild + "\bin\RelWithDebInfo\$plugin.pdb") }
+        )
+        foreach ($case in $pathCases) {
+            [IO.File]::WriteAllBytes($pluginFixture, $case.bytes)
+            Invoke-FixturePackage $cpuArgs "Plugin DLL with a $($case.name)" ("plugin DLL contains a local build path \(.*" + [regex]::Escape($case.kind))
+        }
+        if ((Get-FileHash -LiteralPath $cpuZip).Hash -cne $cpuZipHash) {
+            throw "A rejected plugin DLL changed the existing CPU zip."
+        }
+        Write-Host "PASS: plugin DLLs with local build paths rejected; existing CPU zip preserved"
+
+        [IO.File]::WriteAllBytes($pluginFixture, [Text.Encoding]::ASCII.GetBytes("plugin $plugin.pdb data/models C:relative"))
+        Invoke-FixturePackage $cpuArgs "Plugin DLL with file names only"
+    }
+    finally { [IO.File]::WriteAllBytes($pluginFixture, $pluginFixtureBytes) }
+
     $expectedParameters = @("BuildConfig", "BuildDir", "OutputDir", "IncludeNano", "IncludeSmall", "IncludeDirectML", "NoChecksum", "TestBlockedContent", "TestOmitTiny")
     $common = [System.Management.Automation.PSCmdlet]::CommonParameters + [System.Management.Automation.PSCmdlet]::OptionalCommonParameters
     $parameters = @((Get-Command $packageScript).Parameters.Keys | Where-Object { $_ -notin $common })
