@@ -1,9 +1,19 @@
+---
 Checks: >
-  -*,
   bugprone-*,
   performance-*,
   portability-*,
-  readability-container-size-empty
+  modernize-use-emplace,
+  modernize-use-nullptr,
+  modernize-use-override,
+  readability-container-size-empty,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-narrowing-conversions,
+  -modernize-use-trailing-return-type
 WarningsAsErrors: ''
-HeaderFilterRegex: 'src/.*'
+HeaderFilterRegex: '^(src|tests)/'
 FormatStyle: file
+CheckOptions:
+  - key: modernize-use-nullptr.NullMacros
+    value: 'NULL'
+...

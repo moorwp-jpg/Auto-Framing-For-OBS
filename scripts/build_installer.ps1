@@ -1,6 +1,6 @@
+#Requires -Version 7.0
 [CmdletBinding()]
 param(
-    [string]$StagingRoot = "out/release/staging",
     [string]$OutputDir = "out/release",
     [string]$InnoSetupPath,
     [switch]$NoChecksum
@@ -8,6 +8,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "installer_policy.ps1")
+. (Join-Path $PSScriptRoot "release_naming_common.ps1")
 
 function ConvertTo-ProjectPath {
     param([Parameter(Mandatory = $true)][string]$Path)
@@ -49,82 +50,108 @@ function Resolve-InnoSetupCompiler {
 }
 
 function ConvertTo-InnoString {
-    param([Parameter(Mandatory = $true)][string]$Value)
+    param([AllowEmptyString()][Parameter(Mandatory = $true)][string]$Value)
     return "'" + $Value.Replace("'", "''") + "'"
 }
 
-function Get-InnoCaseFunction {
+function Add-InnoStateFunction {
     param(
-        [Parameter(Mandatory = $true)][string]$Name,
-        [Parameter(Mandatory = $true)][string]$ReturnType,
-        [Parameter(Mandatory = $true)][object[]]$Policy,
-        [Parameter(Mandatory = $true)][scriptblock]$Value
+        [Collections.Generic.List[string]]$Lines,
+        [string]$Name,
+        [string]$Type,
+        [object[]]$States,
+        [scriptblock]$Value,
+        [switch]$Record
     )
 
-    $result = [System.Collections.Generic.List[string]]::new()
-    $result.Add("function ${Name}(Index: Integer): ${ReturnType};")
-    $result.Add("begin")
-    $result.Add("  case Index of")
-    for ($index = 0; $index -lt $Policy.Count; $index++) {
-        $result.Add("    ${index}: Result := $(& $Value $Policy[$index]);")
+    $parameters = if ($Record) { "State, Index: Integer" } else { "State: Integer" }
+    $selector = if ($Record) { "State * 100 + Index" } else { "State" }
+    $Lines.Add("function $Name($parameters): $Type;")
+    $Lines.Add("begin")
+    $Lines.Add("  case $selector of")
+    for ($state = 0; $state -lt $States.Count; $state++) {
+        if ($Record) {
+            for ($index = 0; $index -lt $States[$state].Records.Count; $index++) {
+                $key = $state * 100 + $index
+                $Lines.Add("    $($key): Result := $(& $Value $States[$state].Records[$index]);")
+            }
+        }
+        else {
+            $Lines.Add("    $($state): Result := $(& $Value $States[$state]);")
+        }
     }
-    $result.Add("  else")
-    $result.Add("    RaiseException('Invalid compiled payload index: ' + IntToStr(Index));")
-    $result.Add("  end;")
-    $result.Add("end;")
-    $result.Add("")
-    return @($result)
+    $Lines.Add("  else")
+    $Lines.Add("    RaiseException('Invalid compiled payload state or index');")
+    $Lines.Add("  end;")
+    $Lines.Add("end;")
+    $Lines.Add("")
 }
 
 function New-InnoPayloadPolicyInclude {
-    param(
-        [Parameter(Mandatory = $true)][object[]]$Policy,
-        [Parameter(Mandatory = $true)][string]$Path
-    )
+    param([object[]]$States, [int]$EditionState, [string]$Path)
 
-    $lines = [System.Collections.Generic.List[string]]::new()
+    $state = $States[$EditionState]
+    $policy = $state.Records
+    $lines = [Collections.Generic.List[string]]::new()
     $lines.Add("{ Generated from installer/payload-policy.json and validated staging. }")
     $lines.Add("const")
-    $lines.Add("  CompiledPayloadCount = $($Policy.Count);")
+    $lines.Add("  CompiledState = $EditionState;")
+    $lines.Add("  CompiledEdition = $(ConvertTo-InnoString $state.Edition);")
+    $lines.Add("  CompiledPayloadCount = $($policy.Count);")
+    $lines.Add("  CompiledMaxPayloadCount = $($States[2].Records.Count);")
     $lines.Add("")
-    $lines.AddRange([string[]]@(Get-InnoCaseFunction -Name "PayloadId" -ReturnType "String" `
-        -Policy $Policy -Value { param($item) ConvertTo-InnoString $item.Id }))
-    $lines.AddRange([string[]]@(Get-InnoCaseFunction -Name "PayloadRelativePath" `
-        -ReturnType "String" -Policy $Policy `
-        -Value { param($item) ConvertTo-InnoString $item.RelativePath }))
-    $lines.AddRange([string[]]@(Get-InnoCaseFunction -Name "PayloadInstalledHash" `
-        -ReturnType "String" -Policy $Policy `
-        -Value { param($item) ConvertTo-InnoString $item.InstalledHash }))
-    $lines.AddRange([string[]]@(Get-InnoCaseFunction -Name "PayloadShared" `
-        -ReturnType "Boolean" -Policy $Policy `
-        -Value { param($item) if ($item.Shared) { "True" } else { "False" } }))
-    $lines.AddRange([string[]]@(Get-InnoCaseFunction -Name "PayloadRemoveOnUninstall" `
-        -ReturnType "Boolean" -Policy $Policy -Value {
-            param($item) if ($item.RemoveOnUninstall) { "True" } else { "False" }
-        }))
+
+    Add-InnoStateFunction $lines "StateVersion" "String" $States { param($item) ConvertTo-InnoString $item.Version }
+    Add-InnoStateFunction $lines "StateSchema" "String" $States { param($item) ConvertTo-InnoString $item.SchemaVersion }
+    Add-InnoStateFunction $lines "StateEdition" "String" $States { param($item) ConvertTo-InnoString $item.Edition }
+    Add-InnoStateFunction $lines "StateFileCount" "Integer" $States { param($item) $item.Records.Count }
+    foreach ($field in @(
+        @{ Name = "Id"; Type = "String"; Value = { param($item) ConvertTo-InnoString $item.Id } },
+        @{ Name = "RelativePath"; Type = "String"; Value = { param($item) ConvertTo-InnoString $item.RelativePath } },
+        @{ Name = "InstalledHash"; Type = "String"; Value = { param($item) ConvertTo-InnoString $item.InstalledHash } },
+        @{ Name = "Shared"; Type = "Boolean"; Value = { param($item) $item.Shared.ToString() } },
+        @{ Name = "RemoveOnUninstall"; Type = "Boolean"; Value = { param($item) $item.RemoveOnUninstall.ToString() } }
+    )) {
+        Add-InnoStateFunction $lines "StatePayload$($field.Name)" $field.Type $States $field.Value -Record
+        $lines.Add("function Payload$($field.Name)(Index: Integer): $($field.Type);")
+        $lines.Add("begin")
+        $lines.Add("  Result := StatePayload$($field.Name)(CompiledState, Index);")
+        $lines.Add("end;")
+        $lines.Add("")
+    }
 
     $lines.Add("function PayloadRecognizesManualHash(Index: Integer; Hash: String): Boolean;")
     $lines.Add("begin")
     $lines.Add("  Result := False;")
     $lines.Add("  case Index of")
-    for ($index = 0; $index -lt $Policy.Count; $index++) {
-        $item = $Policy[$index]
-        if (-not $item.RecognizedManualUpgrade) {
-            $expression = "False"
-        }
-        else {
-            $hashes = @($item.InstalledHash) + @($item.PreviousHashes)
-            $checks = @($hashes | Select-Object -Unique | ForEach-Object {
-                "(CompareText(Hash, $(ConvertTo-InnoString $_)) = 0)"
-            })
-            $expression = $checks -join " or "
-        }
-        $lines.Add("    ${index}: Result := ${expression};")
+    for ($index = 0; $index -lt $policy.Count; $index++) {
+        $item = $policy[$index]
+        if (-not $item.RecognizedManualUpgrade) { continue }
+        $hashes = @($item.InstalledHash) + @($item.PreviousHashes)
+        $expression = @($hashes | Select-Object -Unique | ForEach-Object {
+            "(CompareText(Hash, $(ConvertTo-InnoString $_)) = 0)"
+        }) -join " or "
+        $lines.Add("    $($index): Result := $expression;")
     }
     $lines.Add("  end;")
     $lines.Add("end;")
-    $lines.Add("")
     Set-Content -LiteralPath $Path -Value $lines -Encoding Ascii
+}
+
+function Assert-InnoFileEntries {
+    param([string]$Text, [object[]]$Policy)
+
+    $filesSection = [regex]::Match($Text, '(?ms)^\[Files\]\r?$(.*?)(?=^\[)')
+    $entries = @($filesSection.Groups[1].Value -split '\r?\n' | Where-Object { $_ -clike 'Source:*' })
+    for ($index = 0; $index -lt $Policy.Count; $index++) {
+        $item = $Policy[$index]
+        $destination = Split-Path -Parent $item.RelativePath
+        $line = 'Source: "{#StagingRoot}\' + $item.StagingPath + '"; DestDir: "{app}\' + $destination +
+            '"; Flags: ignoreversion uninsneveruninstall; Check: ShouldInstallPayload(' + $index + ')'
+        if ($line -cne $entries[$index]) {
+            throw "Inno Setup [Files] entry does not match payload descriptor '$($item.Id)'."
+        }
+    }
 }
 
 $script:ProjectRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
@@ -156,27 +183,28 @@ if ($Matches[1] -cne $version) {
     throw "Version mismatch: buildspec.json is $version but installer expects $($Matches[1])."
 }
 
-$stagingPath = ConvertTo-ProjectPath -Path $StagingRoot
 $outputPath = ConvertTo-ProjectPath -Path $OutputDir
-Assert-InstallerStaging -StagingRoot $stagingPath
-$payloadPolicy = @(Get-ResolvedInstallerPayloadPolicy -StagingRoot $stagingPath)
-for ($index = 0; $index -lt $payloadPolicy.Count; $index++) {
-    $item = $payloadPolicy[$index]
-    $destinationDirectory = Split-Path -Parent $item.RelativePath
-    if ($installerText -notlike "*$($item.StagingPath)*" -or
-        $installerText -notlike "*DestDir: `"{app}\$destinationDirectory`"*"-or
-        $installerText -notlike "*ShouldInstallPayload($index)*") {
-        throw "Inno Setup [Files] entry does not match payload descriptor '$($item.Id)'."
+$editions = [ordered]@{}
+foreach ($edition in "cpu", "directml") {
+    $directml = $edition -ceq "directml"
+    $package = Get-ReleasePackageName -PluginName $pluginName -Version $version -IncludeDirectML:$directml
+    $installer = Get-ReleaseInstallerBaseName -PluginName $pluginName -Version $version -IncludeDirectML:$directml
+    $zip = Join-Path $outputPath "$package.zip"
+    $stagingPath = Join-Path $outputPath "staging/$package"
+    Assert-ReleaseChecksum -ArtifactPath $zip -ChecksumPath "$zip.sha256"
+    Assert-InstallerStaging -StagingRoot $stagingPath -Edition $edition
+    Assert-StagingMatchesZip -StagingRoot $stagingPath -ZipPath $zip
+    $policy = @(Get-ResolvedInstallerPayloadPolicy -StagingRoot $stagingPath -Edition $edition)
+    Assert-InnoFileEntries -Text $installerText -Policy $policy
+    $editions[$edition] = @{
+        name = $installer
+        installerPath = Join-Path $outputPath "$installer.exe"
+        staging = $stagingPath
+        policy = $policy
     }
 }
+$states = @(Get-InstallerKnownStates -CpuPolicy $editions.cpu.policy -DirectMLPolicy $editions.directml.policy)
 
-$packageBaseName = "$pluginName-v$version-windows-x64"
-$zipPath = Join-Path $outputPath "$packageBaseName.zip"
-$zipChecksumPath = "$zipPath.sha256"
-Assert-ReleaseChecksum -ArtifactPath $zipPath -ChecksumPath $zipChecksumPath
-Assert-StagingMatchesZip -StagingRoot $stagingPath -ZipPath $zipPath
-
-New-Item -ItemType Directory -Path $outputPath -Force | Out-Null
 $iscc = Resolve-InnoSetupCompiler -ExplicitPath $InnoSetupPath
 $minimumInnoVersion = [version]"6.7.3"
 $detectedInnoVersion = Get-InnoSetupVersion -CompilerPath $iscc
@@ -184,53 +212,67 @@ Write-Host "Inno Setup compiler:"
 Write-Host "  Path: $iscc"
 Write-Host "  Version: $detectedInnoVersion"
 Write-Host "  Minimum supported: $minimumInnoVersion"
-if (-not (Test-InnoSetupMinimumVersion -Detected $detectedInnoVersion `
-        -Minimum $minimumInnoVersion)) {
-    throw "Inno Setup $minimumInnoVersion or newer is required. " +
-        "Detected: $detectedInnoVersion Compiler: $iscc"
+if (-not (Test-InnoSetupMinimumVersion -Detected $detectedInnoVersion -Minimum $minimumInnoVersion)) {
+    throw "Inno Setup $minimumInnoVersion or newer is required. Detected: $detectedInnoVersion Compiler: $iscc"
 }
-$installerBaseName = "$packageBaseName-installer"
-$installerPath = Join-Path $outputPath "$installerBaseName.exe"
-$checksumPath = "$installerPath.sha256"
-$policyIncludePath = Join-Path $outputPath "installer-payload-policy.generated.iss"
-New-InnoPayloadPolicyInclude -Policy $payloadPolicy -Path $policyIncludePath
-foreach ($oldOutput in @($installerPath, $checksumPath)) {
-    if (Test-Path -LiteralPath $oldOutput -PathType Leaf) {
-        Remove-Item -LiteralPath $oldOutput -Force
+
+$stateIndex = 1
+foreach ($edition in $editions.Keys) {
+    $includeDirectory = Join-Path $ProjectRoot "out/installer-build/$edition"
+    New-Item -ItemType Directory -Path $includeDirectory -Force | Out-Null
+    $include = Join-Path $includeDirectory "payload-policy.generated.iss"
+    New-InnoPayloadPolicyInclude -States $states -EditionState $stateIndex -Path $include
+    $editions[$edition].include = $include
+    $stateIndex++
+}
+
+foreach ($item in $editions.Values) {
+    Remove-ReleaseOutputWithSidecar -Path $item.installerPath -OutputRoot $outputPath
+}
+try {
+    foreach ($edition in $editions.Keys) {
+        $item = $editions[$edition]
+        $isccArguments = @(
+            "/Qp",
+            "/DReleaseEdition=$edition",
+            "/DStagingRoot=$($item.staging)",
+            "/DOutputDir=$outputPath",
+            "/DOutputBaseFilename=$($item.name)",
+            "/DAppVersion=$version",
+            "/DReleaseChannel=$releaseChannel",
+            "/DAppPublisher=$publisher",
+            "/DPolicyIncludePath=$($item.include)",
+            $installerScript
+        )
+        & $iscc @isccArguments
+        if ($LASTEXITCODE -ne 0) {
+            throw "Inno Setup compilation for $edition failed with exit code $LASTEXITCODE."
+        }
+        if (-not (Test-Path -LiteralPath $item.installerPath -PathType Leaf)) {
+            throw "Inno Setup did not produce the expected installer: $($item.installerPath)"
+        }
+    }
+    if (-not $NoChecksum) {
+        foreach ($item in $editions.Values) {
+            $hash = (Get-FileHash -LiteralPath $item.installerPath).Hash.ToLowerInvariant()
+            "$hash *$([IO.Path]::GetFileName($item.installerPath))" |
+                Set-Content -LiteralPath "$($item.installerPath).sha256" -NoNewline -Encoding Ascii
+        }
     }
 }
-
-$isccArguments = @(
-    "/Qp",
-    "/DStagingRoot=$stagingPath",
-    "/DOutputDir=$outputPath",
-    "/DOutputBaseFilename=$installerBaseName",
-    "/DAppVersion=$version",
-    "/DReleaseChannel=$releaseChannel",
-    "/DAppPublisher=$publisher",
-    "/DPolicyIncludePath=$policyIncludePath"
-)
-$isccArguments += $installerScript
-
-& $iscc @isccArguments
-if ($LASTEXITCODE -ne 0) {
-    throw "Inno Setup compilation failed with exit code $LASTEXITCODE."
-}
-if (-not (Test-Path -LiteralPath $installerPath -PathType Leaf)) {
-    throw "Inno Setup did not produce the expected installer: $installerPath"
+catch {
+    foreach ($item in $editions.Values) {
+        Remove-ReleaseOutputWithSidecar -Path $item.installerPath -OutputRoot $outputPath
+    }
+    throw
 }
 
-if (-not $NoChecksum) {
-    $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $installerPath).Hash.ToLowerInvariant()
-    "$hash *$([System.IO.Path]::GetFileName($installerPath))" |
-        Set-Content -LiteralPath $checksumPath -NoNewline -Encoding Ascii
-}
-
-Write-Host "Created public Windows installer from validated staging:"
-Write-Host "  Staging: $stagingPath"
-Write-Host "  Installer: $installerPath"
-if (-not $NoChecksum) {
-    Write-Host "  Checksum: $checksumPath"
+foreach ($edition in $editions.Keys) {
+    $item = $editions[$edition]
+    Write-Host "Created $edition public Windows installer from validated staging:"
+    Write-Host "  Staging: $($item.staging)"
+    Write-Host "  Installer: $($item.installerPath)"
+    if (-not $NoChecksum) { Write-Host "  Checksum: $($item.installerPath).sha256" }
 }
 Write-Host "  Version: $version $releaseChannel"
 Write-Host "  Model: yolox_tiny.onnx"

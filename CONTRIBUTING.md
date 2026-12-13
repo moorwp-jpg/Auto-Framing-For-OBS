@@ -1,7 +1,8 @@
 # Contributing
 
-Windows is the primary supported platform. Portable core development requires CMake, a C++17 compiler, PowerShell,
-and clang-format 22.x; it does not require OBS, ONNX Runtime, or model files.
+Windows is the primary supported platform. Portable core development requires CMake 3.28 or newer, a C++17 compiler,
+PowerShell 7 and clang-format 22.x; it does not require OBS, ONNX Runtime, or model files. Building the plugin and the
+release packages is described in the [README](README.md#build).
 
 Run the canonical checks before opening a pull request:
 
@@ -10,8 +11,14 @@ pwsh -NoProfile -File scripts/verify_repo.ps1 -Clean
 ```
 
 Keep OBS callbacks thin, place portable behavior in `obs-auto-framing-core`, preserve bounded scheduling and
-generation rejection, and add focused tests for behavioral changes. Public packages use YOLOX-Tiny by default.
-Generated models, build output, archives, installers, and checksums are release artifacts and must not be committed.
+generation rejection, and add focused tests for behavioral changes. Public packages use YOLOX-Tiny by default, and
+both editions start new filters on CPU processing. Generated models, build output, archives, installers, and
+checksums are release artifacts and must not be committed.
 
-Pull requests must state which automated checks, full plugin build, package validation, and manual OBS tests were
-actually performed.
+Update the documentation when behavior, packaging, settings or the runtime status response change.
+
+Pull requests must state which automated checks, full plugin builds (CPU and DirectML), package validation, and
+manual OBS tests were actually performed.
+
+Contributions are accepted under the project's licence, GPL-2.0-or-later with the additional permission for ONNX
+Runtime and DirectML described in [LICENSE](LICENSE).

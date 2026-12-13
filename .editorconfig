@@ -2,14 +2,23 @@ root = true
 
 [*]
 charset = utf-8
-end_of_line = lf
+end_of_line = crlf
 insert_final_newline = true
 trim_trailing_whitespace = true
 
-[*.{cpp,hpp}]
+[*.{cpp,cc,cxx,h,hpp,cmake,ps1,psm1,json,yml,yaml}]
 indent_style = space
 indent_size = 4
 
-[*.{ps1,psm1,json,yml,yaml,md}]
+[CMakeLists.txt]
+indent_style = space
+indent_size = 4
+
+[CMakePresets.json]
 indent_style = space
 indent_size = 2
+
+[*.md]
+indent_style = space
+indent_size = 4
+trim_trailing_whitespace = false

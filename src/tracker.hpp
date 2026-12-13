@@ -49,19 +49,21 @@ struct PersonTrack {
     float confidence = 0.0f;
     uint64_t last_seen_ns = 0;
     uint32_t missed_frames = 0;
-    bool low_confidence_update = false;
     bool occlusion_hold = false;
     uint32_t occlusion_hold_age_ms = 0;
+    bool low_confidence_update = false;
     TrackState state = TrackState::Tracked;
 };
 
 struct TrackerDiagnostics {
-    size_t low_confidence_candidates = 0;
     size_t low_confidence_matched_updates = 0;
+    size_t active_low_confidence_matched_updates = 0;
+    size_t locked_low_confidence_matched_updates = 0;
+    size_t low_confidence_candidates = 0;
     bool occlusion_hold_active = false;
     uint32_t occlusion_hold_age_ms = 0;
-    size_t recently_lost_recovery_attempts = 0;
-    size_t recently_lost_recovery_successes = 0;
+    bool locked_subject_reacquired = false;
+    bool recently_lost_track_recovery_active = false;
 };
 
 struct TrackerUpdateOptions {

@@ -29,7 +29,7 @@ std::vector<PersonTrack> IouTracker::update(const std::vector<Detection>& detect
 
         if (track_is_locked_or_unlocked(track, options)) {
             for (size_t i = 0; i < detections.size(); ++i) {
-                if (matched_detections[i]) {
+                if (matched_detections[i] || !valid_detection(detections[i])) {
                     continue;
                 }
 
@@ -57,7 +57,7 @@ std::vector<PersonTrack> IouTracker::update(const std::vector<Detection>& detect
 
     if (options.allow_new_tracks) {
         for (size_t i = 0; i < detections.size(); ++i) {
-            if (matched_detections[i]) {
+            if (matched_detections[i] || !valid_detection(detections[i])) {
                 continue;
             }
 

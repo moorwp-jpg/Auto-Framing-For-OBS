@@ -36,7 +36,7 @@ if ($RunTests) {
 }
 
 if ($Package) {
-    $commandLines += "powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\package_release.ps1 -BuildConfig $BuildConfig"
+    $commandLines += "pwsh -NoProfile -File .\scripts\package_release.ps1 -BuildConfig $BuildConfig"
 }
 
 & $cleanShell -Command ($commandLines -join "`r`n")

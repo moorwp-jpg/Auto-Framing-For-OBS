@@ -23,12 +23,32 @@ body:
     id: versions
     attributes:
       label: OBS, Windows, and plugin versions
+      description: Copy the "Plugin version" line from the filter dialog; it includes the build label.
+    validations:
+      required: true
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Package edition
+      options:
+        - CPU
+        - DirectML
+    validations:
+      required: true
+  - type: dropdown
+    id: processing
+    attributes:
+      label: Processing choice
+      options:
+        - CPU
+        - GPU (experimental)
     validations:
       required: true
   - type: textarea
     id: runtime
     attributes:
       label: Runtime Statistics and sanitized OBS log
+      description: Include the Framing line, refreshed Runtime Statistics, and OBS log lines containing obs-auto-framing.
   - type: checkboxes
     id: checks
     attributes:

@@ -1,166 +1,120 @@
 #pragma once
 
+#include "detector.hpp"
 #include "reacquisition.hpp"
 
-#include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
-#include <utility>
 
 namespace autoframing {
 
-struct PendingFrameMetadata {
-    bool available = false;
-    uint64_t timestamp_ns = 0;
-    uint64_t generation = 0;
-    uint64_t replacement_count = 0;
-};
+enum class DebugOverlayUpdate { None, Publish, Clear };
 
-inline bool pipeline_generation_is_current(uint64_t work_generation, uint64_t current_generation) {
-    return work_generation != 0 && work_generation == current_generation;
+inline DebugOverlayUpdate debug_overlay_update(bool overlay_enabled, bool data_published) {
+    if (overlay_enabled)
+        return DebugOverlayUpdate::Publish;
+    return data_published ? DebugOverlayUpdate::Clear : DebugOverlayUpdate::None;
 }
 
-inline bool pending_frame_submission_is_allowed(bool pending_available, uint64_t pending_timestamp_ns,
-                                                uint64_t pending_generation, uint64_t candidate_timestamp_ns,
-                                                uint64_t tick_generation, uint64_t current_generation) {
-    if (!pipeline_generation_is_current(tick_generation, current_generation)) {
+inline bool rgba_buffer_size(uint32_t width, uint32_t height, uint32_t rgba_stride, size_t& size) {
+    if (width == 0 || height == 0 || rgba_stride < width * 4ULL) {
         return false;
     }
-    if (!pending_available || pending_generation != tick_generation) {
+
+    const uint64_t required_size = static_cast<uint64_t>(rgba_stride) * static_cast<uint64_t>(height);
+    if (required_size > static_cast<uint64_t>(std::numeric_limits<size_t>::max())) {
+        return false;
+    }
+
+    size = static_cast<size_t>(required_size);
+    return true;
+}
+
+inline bool ensure_frame_rgba_buffer(Frame& frame, uint32_t width, uint32_t height, uint32_t rgba_stride,
+                                     uint64_t timestamp_ns) {
+    size_t required_size = 0;
+    if (!rgba_buffer_size(width, height, rgba_stride, required_size)) {
+        return false;
+    }
+
+    const bool layout_changed = frame.width != width || frame.height != height || frame.rgba_stride != rgba_stride;
+    frame.width = width;
+    frame.height = height;
+    frame.timestamp_ns = timestamp_ns;
+    frame.rgba_stride = rgba_stride;
+
+    if (layout_changed || frame.rgba.size() != required_size) {
+        frame.rgba.resize(required_size);
+    }
+
+    return true;
+}
+
+inline uint64_t detection_interval_ns(uint32_t detection_interval_ms) {
+    return static_cast<uint64_t>(detection_interval_ms) * 1000000ULL;
+}
+
+inline bool detection_result_latency_ms(uint64_t consumed_monotonic_ns, uint64_t captured_monotonic_ns,
+                                        double& latency_ms) {
+    constexpr uint64_t max_plausible_latency_ns = 60ULL * 1000000000ULL;
+    if (captured_monotonic_ns == 0 || consumed_monotonic_ns < captured_monotonic_ns) {
+        return false;
+    }
+
+    const uint64_t elapsed_ns = consumed_monotonic_ns - captured_monotonic_ns;
+    if (elapsed_ns > max_plausible_latency_ns) {
+        return false;
+    }
+
+    latency_ms = static_cast<double>(elapsed_ns) / 1000000.0;
+    return true;
+}
+
+inline bool detection_interval_elapsed(uint64_t now_ns, uint64_t last_submit_ns, uint32_t detection_interval_ms,
+                                       uint64_t capture_lead_ns = 0) {
+    if (last_submit_ns == 0 || now_ns < last_submit_ns) {
         return true;
     }
-    return candidate_timestamp_ns >= pending_timestamp_ns;
+
+    const uint64_t interval_ns = detection_interval_ns(detection_interval_ms);
+    const uint64_t elapsed_ns = now_ns - last_submit_ns;
+    if (elapsed_ns >= interval_ns) {
+        return true;
+    }
+
+    return capture_lead_ns > 0 && elapsed_ns + capture_lead_ns >= interval_ns;
 }
 
-inline bool submit_pending_frame(PendingFrameMetadata& pending, uint64_t timestamp_ns, uint64_t tick_generation,
-                                 uint64_t current_generation) {
-    if (!pending_frame_submission_is_allowed(pending.available, pending.timestamp_ns, pending.generation, timestamp_ns,
-                                             tick_generation, current_generation)) {
-        return false;
-    }
-    if (pending.available && pending.generation == tick_generation) {
-        ++pending.replacement_count;
-    }
-    pending.available = true;
-    pending.timestamp_ns = timestamp_ns;
-    pending.generation = tick_generation;
-    return true;
+// A frame captured before submission is due only goes stale; reacquisition bursts
+// remain limited to the configured interval, as they are today.
+inline uint32_t capture_gate_interval_ms(const ReacquisitionConfig& config, const ReacquisitionRuntime& runtime,
+                                         double smoothed_inference_ms) {
+    return std::max(config.normal_interval_ms, effective_detection_interval_ms(config, runtime, smoothed_inference_ms));
 }
 
-inline void invalidate_pending_frame(PendingFrameMetadata& pending) {
-    pending.available = false;
-    pending.timestamp_ns = 0;
-    pending.generation = 0;
-}
-
-template <typename Commit>
-inline bool commit_if_generation_current(uint64_t tick_generation, uint64_t current_generation, Commit&& commit) {
-    if (!pipeline_generation_is_current(tick_generation, current_generation)) {
-        return false;
-    }
-    std::forward<Commit>(commit)();
-    return true;
-}
-
-enum class ResultGenerationDisposition {
-    Consume,
-    DiscardStale,
-    LeaveAvailable,
-};
-
-inline ResultGenerationDisposition result_generation_disposition(uint64_t result_generation, uint64_t tick_generation,
-                                                                 uint64_t current_generation) {
-    if (!pipeline_generation_is_current(tick_generation, current_generation)) {
-        return ResultGenerationDisposition::LeaveAvailable;
-    }
-    if (result_generation == tick_generation) {
-        return ResultGenerationDisposition::Consume;
-    }
-    return pipeline_generation_is_current(result_generation, current_generation)
-               ? ResultGenerationDisposition::LeaveAvailable
-               : ResultGenerationDisposition::DiscardStale;
-}
-
-struct DetectionSchedulingState {
+struct CaptureSchedulingState {
+    bool auto_framing_enabled = true;
+    bool onnx_backend = false;
+    bool worker_enabled = false;
+    bool worker_faulted = false;
+    bool stop_worker = false;
+    bool pending_frame_available = false;
+    bool captured_frame_available = false;
+    uint64_t now_ns = 0;
     uint64_t last_submit_ns = 0;
-    uint64_t last_detection_age_log_ns = 0;
-    uint64_t last_processed_detection_timestamp_ns = 0;
-    double smoothed_detector_inference_ms = 0.0;
-    double last_detector_inference_ms = 0.0;
-    ReacquisitionRuntime reacquisition;
-    uint32_t effective_interval_ms = 150;
-    bool interval_budget_limited = false;
-    uint64_t completion_generation = 0;
-    uint32_t pending_detector_completions = 0;
+    uint32_t detection_interval_ms = 0;
+    uint64_t capture_lead_ns = 0;
 };
 
-inline void reset_detection_scheduling(DetectionSchedulingState& state, uint32_t configured_interval_ms) {
-    state = {};
-    state.effective_interval_ms = public_reacquisition_config(configured_interval_ms).normal_interval_ms;
-}
-
-inline bool record_current_detector_completion(DetectionSchedulingState& state, uint64_t completion_generation,
-                                               double inference_ms, double alpha = 0.20) {
-    if (completion_generation == 0 || !std::isfinite(inference_ms) || inference_ms < 0.0 || !std::isfinite(alpha) ||
-        alpha <= 0.0 || alpha > 1.0) {
+inline bool should_capture_detection_frame(const CaptureSchedulingState& state) {
+    if (!state.auto_framing_enabled || !state.onnx_backend || !state.worker_enabled || state.worker_faulted ||
+        state.stop_worker || state.pending_frame_available || state.captured_frame_available) {
         return false;
     }
 
-    if (state.pending_detector_completions > 0 && state.completion_generation != completion_generation) {
-        state.pending_detector_completions = 0;
-    }
-    state.completion_generation = completion_generation;
-    state.last_detector_inference_ms = inference_ms;
-    if (state.smoothed_detector_inference_ms <= 0.0 || !std::isfinite(state.smoothed_detector_inference_ms)) {
-        state.smoothed_detector_inference_ms = inference_ms;
-    } else {
-        state.smoothed_detector_inference_ms += alpha * (inference_ms - state.smoothed_detector_inference_ms);
-    }
-    if (state.pending_detector_completions < std::numeric_limits<uint32_t>::max()) {
-        ++state.pending_detector_completions;
-    }
-    return true;
-}
-
-inline bool record_detector_completion_if_current(DetectionSchedulingState& state, uint64_t work_generation,
-                                                  uint64_t current_generation, double inference_ms,
-                                                  double alpha = 0.20) {
-    return pipeline_generation_is_current(work_generation, current_generation) &&
-           record_current_detector_completion(state, work_generation, inference_ms, alpha);
-}
-
-inline uint32_t consume_detector_completions_if_current(DetectionSchedulingState& state, uint64_t tick_generation,
-                                                        uint64_t current_generation) {
-    if (!pipeline_generation_is_current(tick_generation, current_generation) ||
-        state.completion_generation != tick_generation) {
-        return 0;
-    }
-    const uint32_t completions = state.pending_detector_completions;
-    state.completion_generation = 0;
-    state.pending_detector_completions = 0;
-    return completions;
-}
-
-inline uint32_t update_effective_detection_interval(DetectionSchedulingState& state, uint32_t configured_interval_ms) {
-    const ReacquisitionConfig config = public_reacquisition_config(configured_interval_ms);
-    state.effective_interval_ms = effective_detection_interval_ms(
-        config, state.reacquisition, state.smoothed_detector_inference_ms, &state.interval_budget_limited);
-    return state.effective_interval_ms;
-}
-
-inline bool detection_submission_due(const DetectionSchedulingState& state, uint64_t now_ns) {
-    if (state.last_submit_ns == 0 || now_ns < state.last_submit_ns)
-        return true;
-    return now_ns - state.last_submit_ns >= static_cast<uint64_t>(state.effective_interval_ms) * 1000000ULL;
-}
-
-inline double stale_detection_age_threshold_ms(uint32_t configured_interval_ms, uint32_t effective_interval_ms) {
-    const uint32_t expected_interval_ms = std::max(configured_interval_ms, effective_interval_ms);
-    return std::max(500.0, static_cast<double>(expected_interval_ms) * 2.0);
-}
-
-inline bool result_generation_is_consumable(uint64_t result_generation, uint64_t current_generation) {
-    return pipeline_generation_is_current(result_generation, current_generation);
+    return detection_interval_elapsed(state.now_ns, state.last_submit_ns, state.detection_interval_ms,
+                                      state.capture_lead_ns);
 }
 
 } // namespace autoframing

@@ -10,9 +10,13 @@ that can be distributed publicly.
 
 - Detection provides candidates; ByteTrack or Simple IoU owns track identity and continuity.
 - Subject Lock constrains selection of tracked identities.
-- Inference never runs on the OBS render thread.
+- ONNX Runtime session creation and inference never run on the OBS render thread.
 - Worker scheduling remains bounded and stale pipeline generations are rejected.
 - Missing models fail safely.
+- CPU is the default Processing choice in both editions. GPU (DirectML) processing is optional, and its failures fall
+  back to CPU processing.
+- Optional composition paths that public builds keep off stay off and never create, recover, replace, or change track
+  identities.
 - YOLOX-Tiny is the public/default model, and packages remain functional without non-public assets.
 
 ## Generated artifacts
@@ -30,5 +34,10 @@ pwsh -NoProfile -File scripts/verify_repo.ps1
 
 ## Definition of done
 
-Relevant tests, C++ formatting, and PowerShell syntax checks pass. Review public packaging boundaries and documentation,
-introduce no non-public references or artifacts, and report manual OBS validation truthfully.
+Relevant tests, C++ formatting, PowerShell syntax checks and the script policy tests pass. Review public packaging
+boundaries for both editions and update documentation, introduce no non-public references or artifacts, and report
+manual OBS validation truthfully.
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md), [docs/architecture.md](docs/architecture.md), [docs/ci.md](docs/ci.md),
+[docs/release_checklist.md](docs/release_checklist.md) and [SECURITY.md](SECURITY.md). Scoped guidance applies in
+[src/AGENTS.md](src/AGENTS.md) and [scripts/AGENTS.md](scripts/AGENTS.md).

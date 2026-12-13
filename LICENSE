@@ -3,6 +3,19 @@ License, version 2 or (at your option) any later version.
 
 Copyright (C) 2026 Auto Framing For OBS contributors
 
+Additional permission under the GNU GPL
+
+As a special exception, the copyright holders of Auto Framing For OBS give you
+permission to combine this program with Microsoft ONNX Runtime and Microsoft
+DirectML, including their redistributable libraries onnxruntime.dll,
+onnxruntime_providers_shared.dll and DirectML.dll, and to distribute the
+resulting combination, provided that you follow the licences of ONNX Runtime
+and DirectML for those libraries. You must obey the GNU General Public License
+in all respects for all of the code used other than ONNX Runtime and DirectML.
+If you modify this program, you may extend this exception to your version, but
+you are not obliged to do so. If you do not wish to do so, delete this
+exception statement from your version.
+
 The complete GNU General Public License version 2 text follows.
 
                     GNU GENERAL PUBLIC LICENSE

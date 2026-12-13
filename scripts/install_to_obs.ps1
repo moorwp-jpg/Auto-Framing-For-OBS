@@ -62,6 +62,27 @@ $installedOnnxRuntimeDll = Join-Path $pluginDestinationDir "onnxruntime.dll"
 
 Copy-Item -LiteralPath $pluginDll -Destination $installedPluginDll -Force
 Copy-Item -LiteralPath $onnxRuntimeDll -Destination $installedOnnxRuntimeDll -Force
+
+$optionalRuntimeDependencies = @("DirectML.dll", "onnxruntime_providers_shared.dll")
+$installedOptionalRuntimeFiles = @()
+foreach ($dependencyName in $optionalRuntimeDependencies) {
+    $buildDependency = Join-Path $pluginBuildDirResolved $dependencyName
+    $thirdPartyDependency = Join-Path $projectRoot "third_party\onnxruntime\lib\$dependencyName"
+    $sourceDependency = $null
+    if (Test-Path -LiteralPath $buildDependency) {
+        $sourceDependency = (Resolve-Path -LiteralPath $buildDependency).Path
+    }
+    elseif (Test-Path -LiteralPath $thirdPartyDependency) {
+        $sourceDependency = (Resolve-Path -LiteralPath $thirdPartyDependency).Path
+    }
+
+    if ($null -ne $sourceDependency) {
+        $installedDependency = Join-Path $pluginDestinationDir $dependencyName
+        Copy-Item -LiteralPath $sourceDependency -Destination $installedDependency -Force
+        $installedOptionalRuntimeFiles += $installedDependency
+    }
+}
+
 Copy-Item -Path (Join-Path $effectsRoot "*") -Destination $effectsDestination -Recurse -Force
 Copy-Item -Path (Join-Path $localeRoot "*") -Destination $localeDestination -Recurse -Force
 foreach ($modelFile in $modelFiles) {
@@ -74,6 +95,7 @@ $installedFiles = @(
     (Join-Path $effectsDestination "crop.effect"),
     (Join-Path $localeDestination "en-US.ini")
 )
+$installedFiles += $installedOptionalRuntimeFiles
 $installedFiles += $modelFiles | ForEach-Object { Join-Path $modelsDestination $_.Name }
 
 Write-Host "Installed obs-auto-framing runtime files:"

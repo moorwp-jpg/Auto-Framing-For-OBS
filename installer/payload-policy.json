@@ -1,134 +1,350 @@
 {
-  "schemaVersion": 1,
-  "previousHashSource": {
-    "release": "https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases/tag/v0.1.1",
-    "asset": "obs-auto-framing-v0.1.1-windows-x64.zip",
-    "assetSHA256": "8cff523c196b48c38b77847e9e9721e926eeea94b4956b95eedacab73dc38f19"
+  "schemaVersion": 2,
+  "editions": {
+    "cpu": {
+      "payloadCount": 13
+    },
+    "directml": {
+      "payloadCount": 18
+    }
   },
+  "previousReleases": [
+    {
+      "version": "0.1.1",
+      "release": "https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases/tag/v0.1.1",
+      "zipAsset": "obs-auto-framing-v0.1.1-windows-x64.zip",
+      "zipSHA256": "8cff523c196b48c38b77847e9e9721e926eeea94b4956b95eedacab73dc38f19"
+    },
+    {
+      "version": "0.2.0",
+      "release": "https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases/tag/v0.2.0",
+      "zipAsset": "obs-auto-framing-v0.2.0-windows-x64.zip",
+      "zipSHA256": "4e8ffca2d0d0434cc1a59a78ed4d02f9b49342e257c22579a1350a7be671c5ce",
+      "installerAsset": "obs-auto-framing-v0.2.0-windows-x64-installer.exe",
+      "installerSHA256": "1ce0d9ba0f4454466da69331f76755201ad4789e23a46b434930df4bf8d66fbc",
+      "installerState": {
+        "schemaVersion": 1,
+        "edition": "cpu",
+        "payloadIds": [
+          "plugin",
+          "runtime",
+          "effect",
+          "locale",
+          "model",
+          "install-doc",
+          "troubleshooting-doc",
+          "license",
+          "readme",
+          "security",
+          "notices"
+        ]
+      }
+    }
+  ],
   "payload": [
     {
       "id": "plugin",
+      "editions": [
+        "cpu",
+        "directml"
+      ],
       "stagingPath": "obs-plugins\\64bit\\obs-auto-framing.dll",
       "relativePath": "obs-plugins\\64bit\\obs-auto-framing.dll",
       "shared": false,
       "recognizedManualUpgrade": true,
       "removeOnUninstall": true,
-      "previousHashes": [
+      "releaseHashes": [
         {
           "version": "0.1.1",
           "sha256": "5a33fa827465a666559a5e01d58d7d885a964f069ef104a7bfbec5e468d30d51"
+        },
+        {
+          "version": "0.2.0",
+          "sha256": "959cafa1b2f8a819b3196040bf469cd6fdcb0385ff782823b3fa0073f0cdb4a0"
         }
       ]
     },
     {
       "id": "runtime",
+      "editions": [
+        "cpu",
+        "directml"
+      ],
       "stagingPath": "obs-plugins\\64bit\\onnxruntime.dll",
       "relativePath": "obs-plugins\\64bit\\onnxruntime.dll",
       "shared": true,
       "recognizedManualUpgrade": true,
       "removeOnUninstall": true,
-      "previousHashes": [
+      "releaseHashes": [
         {
           "version": "0.1.1",
+          "sha256": "c707fd4b555781b0d7ac6f6d64f2e94227793f9d21283664638c21817fe5597d"
+        },
+        {
+          "version": "0.2.0",
           "sha256": "c707fd4b555781b0d7ac6f6d64f2e94227793f9d21283664638c21817fe5597d"
         }
       ]
     },
     {
       "id": "effect",
+      "editions": [
+        "cpu",
+        "directml"
+      ],
       "stagingPath": "data\\obs-plugins\\obs-auto-framing\\effects\\crop.effect",
       "relativePath": "data\\obs-plugins\\obs-auto-framing\\effects\\crop.effect",
       "shared": false,
       "recognizedManualUpgrade": true,
       "removeOnUninstall": true,
-      "previousHashes": [
+      "releaseHashes": [
         {
           "version": "0.1.1",
           "sha256": "91db6e6c7776cba0a8322f09d3d7798669c27e3f9116a055c95fee9f4e6ec3ff"
+        },
+        {
+          "version": "0.2.0",
+          "sha256": "88d393a6030e61341d2dfe3d5354884aacc95582b0f2ed35964f2bdc50b7665c"
         }
       ]
     },
     {
       "id": "locale",
+      "editions": [
+        "cpu",
+        "directml"
+      ],
       "stagingPath": "data\\obs-plugins\\obs-auto-framing\\locale\\en-US.ini",
       "relativePath": "data\\obs-plugins\\obs-auto-framing\\locale\\en-US.ini",
       "shared": false,
       "recognizedManualUpgrade": true,
       "removeOnUninstall": true,
-      "previousHashes": [
+      "releaseHashes": [
         {
           "version": "0.1.1",
           "sha256": "cda8431ceebb74da1e854522226c5854ace7d400fe1baef2113583b5b4279a70"
+        },
+        {
+          "version": "0.2.0",
+          "sha256": "48730d3ee539ecf2bf025c528012a18f767675c6d6ea328f4bcaccc01afad249"
         }
       ]
     },
     {
       "id": "model",
+      "editions": [
+        "cpu",
+        "directml"
+      ],
       "stagingPath": "data\\obs-plugins\\obs-auto-framing\\models\\yolox_tiny.onnx",
       "relativePath": "data\\obs-plugins\\obs-auto-framing\\models\\yolox_tiny.onnx",
       "shared": false,
       "recognizedManualUpgrade": true,
       "removeOnUninstall": true,
-      "previousHashes": [
+      "releaseHashes": [
         {
           "version": "0.1.1",
+          "sha256": "427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7"
+        },
+        {
+          "version": "0.2.0",
           "sha256": "427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7"
         }
       ]
     },
     {
       "id": "install-doc",
+      "editions": [
+        "cpu",
+        "directml"
+      ],
       "stagingPath": "docs\\install.md",
       "relativePath": "data\\obs-plugins\\obs-auto-framing\\docs\\install.md",
       "shared": false,
       "recognizedManualUpgrade": false,
       "removeOnUninstall": true,
-      "previousHashes": []
+      "releaseHashes": [
+        {
+          "version": "0.2.0",
+          "sha256": "f600f9ab0a102a0de563c37d9335a94b2e09343ac087a0e3e25089075742324c"
+        }
+      ]
     },
     {
       "id": "troubleshooting-doc",
+      "editions": [
+        "cpu",
+        "directml"
+      ],
       "stagingPath": "docs\\troubleshooting.md",
       "relativePath": "data\\obs-plugins\\obs-auto-framing\\docs\\troubleshooting.md",
       "shared": false,
       "recognizedManualUpgrade": false,
       "removeOnUninstall": true,
-      "previousHashes": []
+      "releaseHashes": [
+        {
+          "version": "0.2.0",
+          "sha256": "e6b54a967cc876aba05ab96bb8e8eaa7616f2fde09709cea1eba5f0de631a1ec"
+        }
+      ]
     },
     {
       "id": "license",
+      "editions": [
+        "cpu",
+        "directml"
+      ],
       "stagingPath": "LICENSE",
       "relativePath": "data\\obs-plugins\\obs-auto-framing\\docs\\LICENSE",
       "shared": false,
       "recognizedManualUpgrade": false,
       "removeOnUninstall": true,
-      "previousHashes": []
+      "releaseHashes": [
+        {
+          "version": "0.2.0",
+          "sha256": "8de210aebcbc549220dbe70e5acbeeb6f5103629fc92bfad4d8bcad5af99bb12"
+        }
+      ]
     },
     {
       "id": "readme",
+      "editions": [
+        "cpu",
+        "directml"
+      ],
       "stagingPath": "README.md",
       "relativePath": "data\\obs-plugins\\obs-auto-framing\\docs\\README.md",
       "shared": false,
       "recognizedManualUpgrade": false,
       "removeOnUninstall": true,
-      "previousHashes": []
+      "releaseHashes": [
+        {
+          "version": "0.2.0",
+          "sha256": "aba9804467f0f56977132761af2bb5494abb177a6e9314a8f428f33df4db529a"
+        }
+      ]
     },
     {
       "id": "security",
+      "editions": [
+        "cpu",
+        "directml"
+      ],
       "stagingPath": "SECURITY.md",
       "relativePath": "data\\obs-plugins\\obs-auto-framing\\docs\\SECURITY.md",
       "shared": false,
       "recognizedManualUpgrade": false,
       "removeOnUninstall": true,
-      "previousHashes": []
+      "releaseHashes": [
+        {
+          "version": "0.2.0",
+          "sha256": "482294b28f9138578cde8db9b2b41fa3a45dc0b2193e8241a5f38a2e1118ddfc"
+        }
+      ]
     },
     {
       "id": "notices",
+      "editions": [
+        "cpu",
+        "directml"
+      ],
       "stagingPath": "THIRD_PARTY_NOTICES.md",
       "relativePath": "data\\obs-plugins\\obs-auto-framing\\docs\\THIRD_PARTY_NOTICES.md",
       "shared": false,
       "recognizedManualUpgrade": false,
       "removeOnUninstall": true,
-      "previousHashes": []
+      "releaseHashes": [
+        {
+          "version": "0.2.0",
+          "sha256": "db1ab6dd0c7925a95af2bb87b32f1d43aec640589511b844abfc3a5ef95ac8ba"
+        }
+      ]
+    },
+    {
+      "id": "onnxruntime-license",
+      "editions": [
+        "cpu",
+        "directml"
+      ],
+      "stagingPath": "data\\obs-plugins\\obs-auto-framing\\licenses\\onnxruntime\\LICENSE",
+      "relativePath": "data\\obs-plugins\\obs-auto-framing\\licenses\\onnxruntime\\LICENSE",
+      "shared": false,
+      "recognizedManualUpgrade": true,
+      "removeOnUninstall": true,
+      "releaseHashes": []
+    },
+    {
+      "id": "onnxruntime-notices",
+      "editions": [
+        "cpu",
+        "directml"
+      ],
+      "stagingPath": "data\\obs-plugins\\obs-auto-framing\\licenses\\onnxruntime\\ThirdPartyNotices.txt",
+      "relativePath": "data\\obs-plugins\\obs-auto-framing\\licenses\\onnxruntime\\ThirdPartyNotices.txt",
+      "shared": false,
+      "recognizedManualUpgrade": true,
+      "removeOnUninstall": true,
+      "releaseHashes": []
+    },
+    {
+      "id": "directml-runtime",
+      "editions": [
+        "directml"
+      ],
+      "stagingPath": "obs-plugins\\64bit\\DirectML.dll",
+      "relativePath": "obs-plugins\\64bit\\DirectML.dll",
+      "shared": true,
+      "recognizedManualUpgrade": true,
+      "removeOnUninstall": true,
+      "releaseHashes": []
+    },
+    {
+      "id": "onnxruntime-providers-shared",
+      "editions": [
+        "directml"
+      ],
+      "stagingPath": "obs-plugins\\64bit\\onnxruntime_providers_shared.dll",
+      "relativePath": "obs-plugins\\64bit\\onnxruntime_providers_shared.dll",
+      "shared": true,
+      "recognizedManualUpgrade": true,
+      "removeOnUninstall": true,
+      "releaseHashes": []
+    },
+    {
+      "id": "directml-license",
+      "editions": [
+        "directml"
+      ],
+      "stagingPath": "data\\obs-plugins\\obs-auto-framing\\licenses\\directml\\LICENSE.txt",
+      "relativePath": "data\\obs-plugins\\obs-auto-framing\\licenses\\directml\\LICENSE.txt",
+      "shared": false,
+      "recognizedManualUpgrade": true,
+      "removeOnUninstall": true,
+      "releaseHashes": []
+    },
+    {
+      "id": "directml-license-code",
+      "editions": [
+        "directml"
+      ],
+      "stagingPath": "data\\obs-plugins\\obs-auto-framing\\licenses\\directml\\LICENSE-CODE.txt",
+      "relativePath": "data\\obs-plugins\\obs-auto-framing\\licenses\\directml\\LICENSE-CODE.txt",
+      "shared": false,
+      "recognizedManualUpgrade": true,
+      "removeOnUninstall": true,
+      "releaseHashes": []
+    },
+    {
+      "id": "directml-notices",
+      "editions": [
+        "directml"
+      ],
+      "stagingPath": "data\\obs-plugins\\obs-auto-framing\\licenses\\directml\\ThirdPartyNotices.txt",
+      "relativePath": "data\\obs-plugins\\obs-auto-framing\\licenses\\directml\\ThirdPartyNotices.txt",
+      "shared": false,
+      "recognizedManualUpgrade": true,
+      "removeOnUninstall": true,
+      "releaseHashes": []
     }
   ]
 }

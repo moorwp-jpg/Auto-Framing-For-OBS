@@ -1,0 +1,99 @@
+[
+  {
+    "id": "onnxruntime-win-x64",
+    "version": "1.24.4",
+    "url": "https://www.nuget.org/api/v2/package/Microsoft.ML.OnnxRuntime/1.24.4",
+    "fileName": "Microsoft.ML.OnnxRuntime.1.24.4.nupkg",
+    "sha256": "4b978d5065b85e7004b6c6f60ca494bd978fbe6836cbf0a0b52d82b61ab99638",
+    "size": 125194303,
+    "confirmation": [
+      "nuget-sha512"
+    ],
+    "members": [
+      {
+        "path": "runtimes/win-x64/native/onnxruntime.dll",
+        "role": "onnxruntime-cpu",
+        "sha256": "b95efb2113b603bbbf3f191061c5516a871ed546893c820e4f3b7b6c358dbf2a",
+        "size": 14203464
+      },
+      {
+        "path": "runtimes/win-x64/native/onnxruntime_providers_shared.dll",
+        "role": "onnxruntime-providers-shared",
+        "sha256": "f2540b89707b47895c2a732bfd04e34a695c580d22301ef44c0f01f09b001673",
+        "size": 22088
+      }
+    ]
+  },
+  {
+    "id": "Microsoft.ML.OnnxRuntime.DirectML",
+    "version": "1.24.4",
+    "url": "https://www.nuget.org/api/v2/package/Microsoft.ML.OnnxRuntime.DirectML/1.24.4",
+    "fileName": "Microsoft.ML.OnnxRuntime.DirectML.1.24.4.nupkg",
+    "sha256": "57e9f11b73437bef7a309496135d4c1f96b1a8e9ddba60013fa27bfc1d788681",
+    "size": 12458649,
+    "confirmation": [
+      "nuget-sha512"
+    ],
+    "members": [
+      {
+        "path": "runtimes/win-x64/native/onnxruntime.dll",
+        "role": "onnxruntime-directml",
+        "sha256": "e7eedec6a6f26dc39dc948276a75ef6d2bee3fff944d874ceed0bbd3b97bff40",
+        "size": 17328152
+      }
+    ],
+    "directmlVersion": "1.15.4"
+  },
+  {
+    "id": "Microsoft.AI.DirectML",
+    "version": "1.15.4",
+    "url": "https://www.nuget.org/api/v2/package/Microsoft.AI.DirectML/1.15.4",
+    "fileName": "Microsoft.AI.DirectML.1.15.4.nupkg",
+    "sha256": "4e7cb7ddce8cf837a7a75dc029209b520ca0101470fcdf275c1f49736a3615b9",
+    "size": 202292617,
+    "confirmation": [
+      "nuget-sha512"
+    ],
+    "members": [
+      {
+        "path": "bin/x64-win/DirectML.dll",
+        "role": "directml",
+        "sha256": "9c9e6d822561c6c41b90e6994b3e8857cf1d66dbfb1e0c4c799c7c89b4e92da1",
+        "size": 18527776
+      }
+    ]
+  },
+  {
+    "id": "yolox-nano",
+    "version": "0.1.1rc0",
+    "url": "https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_nano.onnx",
+    "fileName": "yolox_nano.onnx",
+    "sha256": "c789161ed43c8269fcd4e67c67eeeb4e80c622da2eb296a20bc6007bd18a0b7d",
+    "size": 3659407,
+    "confirmation": [
+      "orchestrator-prior"
+    ]
+  },
+  {
+    "id": "yolox-tiny",
+    "version": "0.1.1rc0",
+    "url": "https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_tiny.onnx",
+    "fileName": "yolox_tiny.onnx",
+    "sha256": "427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7",
+    "size": 20219662,
+    "confirmation": [
+      "orchestrator-prior"
+    ]
+  },
+  {
+    "id": "yolox-s",
+    "version": "0.1.1rc0",
+    "url": "https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_s.onnx",
+    "fileName": "yolox_s.onnx",
+    "sha256": "c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063",
+    "size": 35858002,
+    "confirmation": [
+      "orchestrator-prior"
+    ]
+  }
+]

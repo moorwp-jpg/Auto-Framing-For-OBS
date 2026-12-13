@@ -7,7 +7,9 @@ namespace {
 constexpr double ns_to_seconds = 1.0 / 1000000000.0;
 }
 
-std::vector<Detection> MockPersonDetector::detect(const Frame& frame) {
+std::vector<Detection> MockPersonDetector::detect(const Frame& frame, WorkerCancellationCoordinator* cancellation) {
+    if (cancellation != nullptr && cancellation->stop_requested())
+        return {};
     if (!enabled_ || frame.width == 0 || frame.height == 0) {
         return {};
     }

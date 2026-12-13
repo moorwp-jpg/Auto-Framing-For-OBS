@@ -1,0 +1,6 @@
+timestamp_ms,person_id,is_target,visible,x,y,width,height,head_x,head_y,reference_crop_x,reference_crop_y,reference_crop_width,reference_crop_height
+0,presenter,true,true,760,180,400,720,960,260,,,,
+250,presenter,true,true,760,180,400,720,960,260,,,,
+500,presenter,true,true,760,180,400,720,960,260,,,,
+750,presenter,true,true,760,180,400,720,960,260,,,,
+1000,presenter,true,true,760,180,400,720,960,260,,,,
