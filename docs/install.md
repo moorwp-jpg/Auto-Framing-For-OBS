@@ -124,6 +124,12 @@ other OBS plugin uses them.
 Every package contains only `yolox_tiny.onnx`. YOLOX-Nano, YOLOX-S and compatible custom YOLOX models remain
 optional; see the [README](../README.md#build).
 
+To use YOLOX-Nano or YOLOX-S with an installed or extracted copy, run
+`pwsh -NoProfile -File .\scripts\download_yolox_model.ps1 -Model nano` (or `-Model s`) in a checkout of this
+repository. The script checks the file against its pinned hash and saves it in `data\models`. Copy
+`yolox_nano.onnx` or `yolox_s.onnx` from there to `<ObsRoot>\data\obs-plugins\obs-auto-framing\models`. Without
+the file, the filter status shows `Model missing`.
+
 Recommended first settings, which new filters already use:
 
 - Auto Framing: on
