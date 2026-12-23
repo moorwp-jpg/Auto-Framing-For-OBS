@@ -1,11 +1,11 @@
 # Install Auto Framing For OBS
 
-Auto Framing For OBS v0.3.0 Preview comes in two editions, each as a Windows installer and as a portable ZIP:
+Auto Framing For OBS v0.3.1 Preview comes in two editions, each as a Windows installer and as a portable ZIP:
 
 | Edition | Installer | ZIP |
 | --- | --- | --- |
-| CPU (recommended) | `obs-auto-framing-v0.3.0-windows-x64-installer.exe` | `obs-auto-framing-v0.3.0-windows-x64.zip` |
-| DirectML | `obs-auto-framing-v0.3.0-windows-x64-directml-installer.exe` | `obs-auto-framing-v0.3.0-windows-x64-directml.zip` |
+| CPU (recommended) | `obs-auto-framing-v0.3.1-windows-x64-installer.exe` | `obs-auto-framing-v0.3.1-windows-x64.zip` |
+| DirectML | `obs-auto-framing-v0.3.1-windows-x64-directml-installer.exe` | `obs-auto-framing-v0.3.1-windows-x64-directml.zip` |
 
 Both editions contain the same filter and the YOLOX-Tiny model and start new filters on CPU processing. The DirectML
 edition adds the ONNX Runtime DirectML runtime, which makes **GPU (experimental)** available under **Processing**. It
@@ -78,14 +78,17 @@ The installers use one stable AppId across public versions and remember the sele
 default to that folder and check it again before writing. A silent repair fails when the remembered folder is no
 longer valid, unless `/DIR=<valid OBS root>` is supplied.
 
-The v0.3.0 installers upgrade:
+The v0.3.1 installers upgrade:
 
-- an installation made by the v0.2.0 installer;
+- an installation made by the v0.2.0 installer or by either v0.3.0 installer;
 - the exact files of the published v0.1.1 and v0.2.0 ZIPs, which setup recognizes by their SHA-256 hashes;
-- an installation of either v0.3.0 edition;
-- the files of the same edition's v0.3.0 ZIP. The two editions' plugin and runtime files differ, so to move a manual
-  ZIP install to the other edition, first run the installer of the edition you extracted, then the other edition's
-  installer.
+- an installation of either v0.3.1 edition;
+- the files of the same edition's v0.3.0 or v0.3.1 ZIP. The two editions' plugin and runtime files differ, so to move a
+  manual ZIP install to the other edition, first run the installer of the edition you extracted, then the other
+  edition's installer.
+
+An installer stops at an installation made by a newer version. To go back to v0.3.0, uninstall v0.3.1, then run the
+v0.3.0 installer.
 
 After an upgrade from a manual ZIP install, setup owns the plugin's own files and can remove them on uninstall. The
 shared runtime files described below count as pre-existing and stay on uninstall. OBS scenes, profiles, source
@@ -122,13 +125,13 @@ other OBS plugin uses them.
 ## Default model policy
 
 Every package contains only `yolox_tiny.onnx`. YOLOX-Nano, YOLOX-S and compatible custom YOLOX models remain
-optional; see the [README](../README.md#build).
+optional; see the [README](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/README.md#build).
 
 To use YOLOX-Nano or YOLOX-S with an installed or extracted copy, run
 `pwsh -NoProfile -File .\scripts\download_yolox_model.ps1 -Model nano` (or `-Model s`) in a checkout of this
 repository. The script checks the file against its pinned hash and saves it in `data\models`. Copy
 `yolox_nano.onnx` or `yolox_s.onnx` from there to `<ObsRoot>\data\obs-plugins\obs-auto-framing\models`. Without
-the file, the filter status shows `Model missing`.
+the file, the filter status shows `Model missing` and the OBS log names the file.
 
 Recommended first settings, which new filters already use:
 
@@ -172,4 +175,4 @@ For local testing against an OBS build or runtime folder:
 ```
 
 `install_to_obs.ps1` is for local testing only. `scripts\package_release.ps1` and `scripts\build_installer.ps1` create
-the release files; see the [release layout](release_layout.md).
+the release files; see the [release layout](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/release_layout.md).

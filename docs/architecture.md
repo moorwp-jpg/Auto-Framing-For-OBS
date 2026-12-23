@@ -196,8 +196,10 @@ Lock Current Person applies the auto-lock rules only in Auto-lock mode. A ByteTr
 detection reaches the tracker's high-confidence threshold, the track has no missed frames, and the update did not use
 low-confidence matching. A firm box counts as movement when its intersection over union (IoU) with the track's anchor
 falls below 0.6. The update moves the anchor and records the movement time. Acquisition requires a currently firm
-track that moved within the last three seconds. Before acquisition, the crop uses the same eligible tracks as Lock
-Off. Prediction calls can maintain an existing lock.
+track that moved within the last three seconds and is not on marked scenery. In Presenter mode only the track that Lock
+Off would frame (`select_presenter_track` over all returned tracks) is locked, and only while it is such a candidate.
+Group mode locks every candidate. Before acquisition, the crop uses the same eligible tracks as Lock Off. Prediction
+calls can maintain an existing lock.
 
 A firm detection joins a remembered spot if its IoU with the spot's box reaches 0.6. A gap over 1.5 seconds restarts
 the spot's presence timer. While the lock is firm, a detection that persists beside it for at least one second marks
@@ -205,6 +207,15 @@ a scenery spot. A detection beside the lock has IoU at most 0.10 with the locked
 marked scenery by IoU of at least 0.6 releases the lock. The lock also releases after at least one second without a
 firm match if a detection reaches the tracker's new-track confidence threshold beside the lock and lies outside
 marked scenery.
+
+A firm detection beside the lock whose area is at least 1.5 times the locked area releases the lock (`larger`) once it
+has stayed in place for three seconds. The locked area is the largest locked box's area now or its running average,
+whichever is larger. The average updates when a locked track is firm and weights each update by the time since the
+previous one. It starts as the mean since the lock and covers about the last 10 seconds after that. Every release and
+reset clears it. Only the largest such detection is timed. Its timer restarts when its IoU with the box where it settled
+falls below 0.6 or when it is unseen for more than 1.5 seconds. It is checked only on updates that return a locked track,
+after the scenery check and before the weak check, and marked scenery does not exclude it. This release clears the spot
+memory, which was learned beside the released lock, and keeps the track motion memory.
 
 The lost-lock release runs strictly after the 2.2-second locked recovery window. The 32 track and 64 spot memory
 bounds apply across automatic releases. Entries expire after more than ten seconds unseen. Explicit lock and unlock,

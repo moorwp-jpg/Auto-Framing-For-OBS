@@ -1,4 +1,4 @@
-# v0.3.0 Preview release checklist
+# v0.3.1 Preview release checklist
 
 Use this checklist first on the release-preparation PR, then repeat it against artifacts built from the merged public
 `main`. Do not tag or publish from a feature branch. Run every script with PowerShell 7 (`pwsh -NoProfile -File`).
@@ -6,12 +6,14 @@ Record what was run; never mark a manual OBS check as done unless it was perform
 
 ## Repository and verification
 
-- [ ] Confirm `buildspec.json` reports `0.3.0` and `Preview`.
+- [ ] Confirm `buildspec.json` reports `0.3.1` and `Preview`.
+- [ ] Confirm `installer/payload-policy.json` pins every published release, including the previous one; an installer
+      refuses an installation that it does not know.
 - [ ] Confirm the working tree is clean and public `main` matches `origin/main`.
 - [ ] Run `scripts/verify_repo.ps1 -Clean` (RelWithDebInfo) and with `-BuildConfig Debug`.
 - [ ] Build the full public plugin with MSVC for both editions: the CPU build against `third_party/onnxruntime` and the
       DirectML build against the runtime staged by `download_onnxruntime_directml.ps1`.
-- [ ] Confirm both builds report `0.3.0 Preview (public build, commit <commit>)` with no `-dirty` suffix.
+- [ ] Confirm both builds report `0.3.1 Preview (public build, commit <commit>)` with no `-dirty` suffix.
 - [ ] Confirm `scripts/artifact_manifest.json` pins match the downloaded ONNX Runtime, DirectML and YOLOX-Tiny files.
 
 ## Packages and installers
@@ -34,8 +36,9 @@ Record what was run; never mark a manual OBS check as done unless it was perform
 Use disposable portable OBS folders only, never a real OBS installation.
 
 - [ ] Run `scripts/test_installer_runtime.ps1` and keep its result file.
-- [ ] Confirm it covered clean installs of both editions, repair, upgrade from the v0.2.0 installer and from the
-      v0.1.1 and v0.2.0 ZIP layouts, CPU to DirectML and DirectML to CPU switching, and uninstall of both editions.
+- [ ] Confirm it covered clean installs of both editions, repair, upgrade from the v0.2.0 and v0.3.0 installers and
+      from the v0.1.1, v0.2.0 and v0.3.0 ZIP layouts, CPU to DirectML and DirectML to CPU switching, and uninstall of
+      both editions.
 - [ ] Confirm a folder without `bin\64bit\obs64.exe`, a running `obs64.exe`, UNC and mapped network-drive folders,
       unknown or modified plugin files, a different shared runtime and a tampered ownership record are refused or
       preserved as documented, with no payload written.
@@ -54,7 +57,7 @@ Use disposable portable OBS folders only, never a real OBS installation.
 
 ## Release dry run and post-merge publication
 
-- [ ] Review `docs/release_notes/v0.3.0.md`.
+- [ ] Review `docs/release_notes/v0.3.1.md`.
 - [ ] Confirm all workflow `uses:` entries remain full-SHA pinned and use Node.js 24 actions.
 - [ ] Run `scripts/publish_release.ps1 -NoAuthCheck` and confirm all eight assets in order, the exact `--target` and
       the exact `--repo`.
@@ -63,6 +66,6 @@ Use disposable portable OBS folders only, never a real OBS installation.
 - [ ] Confirm publishing fetches `origin main --tags` and that the direct remote `main` equals the validated local
       `HEAD`.
 - [ ] Run `scripts/publish_release.ps1 -Publish -Draft`.
-- [ ] Inspect tag `v0.3.0`, title `Auto Framing For OBS v0.3.0 Preview`, prerelease status, notes, sizes and all
+- [ ] Inspect tag `v0.3.1`, title `Auto Framing For OBS v0.3.1 Preview`, prerelease status, notes, sizes and all
       hashes.
 - [ ] Publish the draft only after final maintainer review.

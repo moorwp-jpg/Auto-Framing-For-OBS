@@ -66,7 +66,7 @@ Source and filter names are echoed exactly as OBS reports them. This also applie
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `choice` | String | `cpu` or `gpu`. Development builds can also report `mock`. |
+| `choice` | String | `cpu` or `gpu`. |
 | `provider` | String | `cpu`, `directml` or `none`. A GPU fallback reports `cpu`. |
 | `fallback` | String | `none`, `start_failure` or `repeated_failures`. |
 | `gpu_name` | String | Selected GPU name, or an empty string when unavailable. |
