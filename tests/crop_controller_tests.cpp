@@ -953,7 +953,7 @@ void pose_never_usable_matches_base_box_bitwise() {
     std::cout << "Pose-never-usable BASE differential: 8000 ticks, differences: 0, presets: 4\n";
 }
 
-// Fixed-sequence intents and state from the pinned P17-02b reference.
+// Fixed-sequence intents and state from a pinned reference implementation.
 // Tight's expected headroom shift is applied separately below.
 struct SteadyGolden {
     Rect intent;

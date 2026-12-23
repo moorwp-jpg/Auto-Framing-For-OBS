@@ -632,11 +632,11 @@ void duplicate_detection_does_not_create_a_second_track() {
     const auto person = centered_detection(300, 300, 100, 200);
     const auto duplicate = centered_detection(311, 300, 100, 200);
     const auto first = tracker.update({person}, 1000 * ms);
-    require(first.size() == 1, "P18-03 T1 the initial detection creates a track");
+    require(first.size() == 1, "T1 the initial detection creates a track");
 
     const auto next = tracker.update({person, duplicate}, 1033 * ms);
     require(next.size() == 1 && next.front().id == first.front().id && tracker.debug_tracks().size() == 1,
-            "P18-03 T1 a duplicate of the matched detection creates no track");
+            "T1 a duplicate of the matched detection creates no track");
 }
 
 void overlapping_detections_only_start_distinct_tracks() {
@@ -645,12 +645,12 @@ void overlapping_detections_only_start_distinct_tracks() {
     const auto duplicate = centered_detection(311, 300, 100, 200);
     ByteTrackTracker one_person;
     require(one_person.update({person, duplicate}, 1000 * ms).size() == 1 && one_person.debug_tracks().size() == 1,
-            "P18-03 T2 a duplicate at birth creates no second track");
+            "T2 a duplicate at birth creates no second track");
 
     const auto other_person = centered_detection(340, 300, 100, 200);
     ByteTrackTracker two_people;
     require(two_people.update({person, other_person}, 1000 * ms).size() == 2,
-            "P18-03 T2 detections with IoU below 0.45 each start a track");
+            "T2 detections with IoU below 0.45 each start a track");
 }
 
 void pause_recovery_requires_a_capture_gap() {
@@ -660,18 +660,18 @@ void pause_recovery_requires_a_capture_gap() {
     for (const uint64_t gap_ms : {600, 400}) {
         ByteTrackTracker tracker;
         const auto first = tracker.update_at({person}, 1000 * ms, 1000 * ms);
-        require(first.size() == 1, "P18-03 T3 the initial detection creates a track");
+        require(first.size() == 1, "T3 the initial detection creates a track");
         const int id = first.front().id;
         const auto next = tracker.update_at({moved}, (1000 + gap_ms) * ms, (1000 + gap_ms) * ms);
         if (gap_ms == 600) {
             require(next.size() == 1 && next.front().id == id && next.front().last_seen_ns == 1600 * ms,
-                    "P18-03 T3 a 600 ms capture gap allows the original track to take the moved detection");
+                    "T3 a 600 ms capture gap allows the original track to take the moved detection");
         } else {
             require(std::any_of(
                         next.begin(), next.end(),
                         [id](const PersonTrack& track) { return track.id != id && track.state == TrackState::New; }) &&
                         debug_track_by_id(tracker, id).last_seen_ns == 1000 * ms,
-                    "P18-03 T3 a 400 ms capture gap leaves the original track unmatched and starts a new track");
+                    "T3 a 400 ms capture gap leaves the original track unmatched and starts a new track");
         }
     }
 }
@@ -681,7 +681,7 @@ void pause_recovery_keeps_the_locked_track_after_a_stale_burst() {
     ByteTrackTracker tracker;
     const auto person = centered_detection(300, 300, 100, 200);
     const auto first = tracker.update_at({person}, 1000 * ms, 3034 * ms);
-    require(first.size() == 1, "P18-03 T4 the first delayed result creates a track");
+    require(first.size() == 1, "T4 the first delayed result creates a track");
     const int id = first.front().id;
 
     TrackerUpdateOptions options;
@@ -689,14 +689,14 @@ void pause_recovery_keeps_the_locked_track_after_a_stale_burst() {
     options.locked_track_ids = {id};
     const auto second = tracker.update_at({person}, 1033 * ms, 3067 * ms, options);
     require(second.size() == 1 && second.front().id == id && second.front().last_seen_ns == 3067 * ms,
-            "P18-03 T4 the second delayed result updates the locked track");
+            "T4 the second delayed result updates the locked track");
 
     const auto moved = centered_detection(365, 300, 100, 200);
     const auto next = tracker.update_at({moved}, 3066 * ms, 3100 * ms, options);
     require(next.size() == 1 && next.front().id == id && next.front().state == TrackState::Tracked &&
                 next.front().last_seen_ns == 3100 * ms && !next.front().occlusion_hold &&
                 tracker.diagnostics().locked_subject_reacquired,
-            "P18-03 T4 the 2033 ms capture gap allows reacquisition across a 33 ms tick gap");
+            "T4 the 2033 ms capture gap allows reacquisition across a 33 ms tick gap");
 }
 
 void pause_recovery_requires_compatible_height_and_position() {
@@ -705,7 +705,7 @@ void pause_recovery_requires_compatible_height_and_position() {
     const auto check_no_match = [&](const Detection& candidate, const char* message) {
         ByteTrackTracker tracker;
         const auto first = tracker.update_at({person}, 1000 * ms, 1000 * ms);
-        require(first.size() == 1, "P18-03 T5 the initial detection creates a track");
+        require(first.size() == 1, "T5 the initial detection creates a track");
         const int id = first.front().id;
         const auto next = tracker.update_at({candidate}, 1600 * ms, 1600 * ms);
         require(
@@ -715,9 +715,9 @@ void pause_recovery_requires_compatible_height_and_position() {
             message);
     };
 
-    check_no_match(centered_detection(350, 300, 40, 160), "P18-03 T5 the pause pass rejects a height ratio of 1.6");
+    check_no_match(centered_detection(350, 300, 40, 160), "T5 the pause pass rejects a height ratio of 1.6");
     check_no_match(centered_detection(360, 300, 40, 100),
-                   "P18-03 T5 the pause pass rejects a centre distance of 0.6 times the larger height");
+                   "T5 the pause pass rejects a centre distance of 0.6 times the larger height");
 }
 
 void pause_recovery_requires_high_confidence() {
@@ -725,13 +725,13 @@ void pause_recovery_requires_high_confidence() {
     ByteTrackTracker tracker;
     const auto person = centered_detection(300, 300, 100, 200);
     const auto first = tracker.update_at({person}, 1000 * ms, 1000 * ms);
-    require(first.size() == 1, "P18-03 T6 the initial detection creates a track");
+    require(first.size() == 1, "T6 the initial detection creates a track");
     const int id = first.front().id;
     const auto moved = centered_detection(365, 300, 100, 200, 0.30f);
     tracker.update_at({moved}, 1600 * ms, 1600 * ms);
     require(tracker.debug_tracks().size() == 1 && debug_track_by_id(tracker, id).last_seen_ns == 1000 * ms &&
                 tracker.diagnostics().low_confidence_matched_updates == 0,
-            "P18-03 T6 a low-confidence candidate inside the pause gate does not update the track");
+            "T6 a low-confidence candidate inside the pause gate does not update the track");
 }
 
 } // namespace

@@ -461,6 +461,47 @@ inline std::string detector_model_missing_detail(ModelFamily family, DetectorMod
     return std::string(detector_model_quality_to_string(quality)) + " model file was not found.";
 }
 
+inline const char* detector_model_quality_display(DetectorModelQuality quality) {
+    switch (quality) {
+    case DetectorModelQuality::FastNano:
+        return "Fast - YOLOX-Nano";
+    case DetectorModelQuality::AccurateSmall:
+        return "Accurate / Slower - YOLOX-S";
+    case DetectorModelQuality::Custom:
+        return "Custom ONNX";
+    case DetectorModelQuality::Yolo26sExperimental:
+        return "YOLO26s Experimental";
+    case DetectorModelQuality::Yolo26mExperimental:
+        return "YOLO26m Experimental";
+    case DetectorModelQuality::CustomYolo:
+        return "Custom YOLO ONNX";
+    case DetectorModelQuality::BalancedTiny:
+    default:
+        return "Balanced - YOLOX-Tiny";
+    }
+}
+
+// Model warning lines contain file names only.
+inline std::string detector_model_missing_log(unsigned long long generation, ModelFamily family,
+                                              DetectorModelQuality quality) {
+    const std::string prefix =
+        "[obs-auto-framing] detector model missing for generation=" + std::to_string(generation) +
+        " model_family=" + model_family_display(family) + " model_variant=" + detector_model_quality_display(quality);
+    if (detector_model_quality_uses_custom_path(quality)) {
+        return prefix + " model_file=custom path; person detection is off until the Custom Model Path points to an "
+                        "existing file or another model is chosen";
+    }
+    return prefix + " model_file=" + detector_model_filename(quality) +
+           "; person detection is off until this file is in the plugin's models folder or another model is chosen";
+}
+
+inline std::string detector_unavailable_log(unsigned long long generation, DetectorBackend backend, ModelFamily family,
+                                            DetectorModelQuality quality) {
+    return "[obs-auto-framing] detector unavailable for generation=" + std::to_string(generation) +
+           " backend=" + detector_backend_display(backend) + " model_family=" + model_family_display(family) +
+           " model_variant=" + detector_model_quality_display(quality) + "; the error is logged above";
+}
+
 inline SubjectLockMode subject_lock_mode_from_string(const char* value) {
     if (value != nullptr && std::strcmp(value, "auto_lock_first_subject") == 0) {
         return SubjectLockMode::AutoLockFirstSubject;
@@ -519,6 +560,16 @@ inline const char* pose_model_filename(PoseModelQuality quality) {
 
 inline std::string pose_model_missing_detail() {
     return "YOLO26n-pose model file was not found. Run scripts/download_yolo26_pose_model.ps1 -Model yolo26n-pose.";
+}
+
+inline std::string pose_model_missing_log(unsigned long long generation, PoseModelQuality quality) {
+    const std::string prefix = "[obs-auto-framing] pose model missing for generation=" + std::to_string(generation);
+    if (pose_model_quality_uses_custom_path(quality)) {
+        return prefix + " model_file=custom path; pose framing is off until the custom pose model path points to an "
+                        "existing file";
+    }
+    return prefix + " model_file=" + pose_model_filename(quality) +
+           "; pose framing is off until this file is in the plugin's models folder";
 }
 
 inline AutoFramingSettings sanitize_settings(AutoFramingSettings settings) {

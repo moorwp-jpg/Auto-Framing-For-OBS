@@ -659,6 +659,69 @@ void onnx_backend_helper_includes_cpu_and_directml_only() {
     require(!detector_backend_uses_onnx(DetectorBackend::Mock), "Mock does not use ONNX capture path");
 }
 
+void missing_model_log_lines_name_the_file_only() {
+    require(detector_model_missing_log(2, ModelFamily::YoloX, DetectorModelQuality::AccurateSmall) ==
+                "[obs-auto-framing] detector model missing for generation=2 model_family=YOLOX "
+                "model_variant=Accurate / Slower - YOLOX-S model_file=yolox_s.onnx; person detection is off "
+                "until this file is in the plugin's models folder or another model is chosen",
+            "missing YOLOX-S warning");
+    require(detector_model_missing_log(7, ModelFamily::YoloX, DetectorModelQuality::FastNano) ==
+                "[obs-auto-framing] detector model missing for generation=7 model_family=YOLOX "
+                "model_variant=Fast - YOLOX-Nano model_file=yolox_nano.onnx; person detection is off until "
+                "this file is in the plugin's models folder or another model is chosen",
+            "missing YOLOX-Nano warning");
+    require(detector_model_missing_log(1, ModelFamily::YoloX, DetectorModelQuality::BalancedTiny) ==
+                "[obs-auto-framing] detector model missing for generation=1 model_family=YOLOX "
+                "model_variant=Balanced - YOLOX-Tiny model_file=yolox_tiny.onnx; person detection is off until "
+                "this file is in the plugin's models folder or another model is chosen",
+            "missing YOLOX-Tiny warning");
+    require(detector_model_missing_log(3, ModelFamily::YoloExperimental, DetectorModelQuality::Yolo26sExperimental) ==
+                "[obs-auto-framing] detector model missing for generation=3 model_family=YOLO / YOLO26 "
+                "Experimental model_variant=YOLO26s Experimental model_file=yolo26s.onnx; person detection is "
+                "off until this file is in the plugin's models folder or another model is chosen",
+            "missing YOLO26s warning");
+    require(detector_model_missing_log(3, ModelFamily::YoloExperimental, DetectorModelQuality::Yolo26mExperimental) ==
+                "[obs-auto-framing] detector model missing for generation=3 model_family=YOLO / YOLO26 "
+                "Experimental model_variant=YOLO26m Experimental model_file=yolo26m.onnx; person detection is "
+                "off until this file is in the plugin's models folder or another model is chosen",
+            "missing YOLO26m warning");
+    require(detector_model_missing_log(4, ModelFamily::YoloX, DetectorModelQuality::Custom) ==
+                "[obs-auto-framing] detector model missing for generation=4 model_family=YOLOX "
+                "model_variant=Custom ONNX model_file=custom path; person detection is off until the Custom "
+                "Model Path points to an existing file or another model is chosen",
+            "missing Custom ONNX warning");
+    require(detector_model_missing_log(4, ModelFamily::YoloExperimental, DetectorModelQuality::CustomYolo) ==
+                "[obs-auto-framing] detector model missing for generation=4 model_family=YOLO / YOLO26 "
+                "Experimental model_variant=Custom YOLO ONNX model_file=custom path; person detection is off "
+                "until the Custom Model Path points to an existing file or another model is chosen",
+            "missing Custom YOLO ONNX warning");
+    require(
+        detector_model_missing_log(18446744073709551615ULL, ModelFamily::YoloX, DetectorModelQuality::BalancedTiny) ==
+            "[obs-auto-framing] detector model missing for generation=18446744073709551615 "
+            "model_family=YOLOX model_variant=Balanced - YOLOX-Tiny model_file=yolox_tiny.onnx; person "
+            "detection is off until this file is in the plugin's models folder or another model is chosen",
+        "missing detector warning with maximum generation");
+    require(detector_unavailable_log(2, DetectorBackend::OnnxRuntimeCpu, ModelFamily::YoloX,
+                                     DetectorModelQuality::BalancedTiny) ==
+                "[obs-auto-framing] detector unavailable for generation=2 backend=ONNX Runtime CPU "
+                "model_family=YOLOX model_variant=Balanced - YOLOX-Tiny; the error is logged above",
+            "unavailable CPU detector warning");
+    require(detector_unavailable_log(9, DetectorBackend::OnnxRuntimeDirectMl, ModelFamily::YoloExperimental,
+                                     DetectorModelQuality::Yolo26sExperimental) ==
+                "[obs-auto-framing] detector unavailable for generation=9 backend=ONNX Runtime DirectML "
+                "(Experimental) model_family=YOLO / YOLO26 Experimental model_variant=YOLO26s Experimental; "
+                "the error is logged above",
+            "unavailable DirectML detector warning");
+    require(pose_model_missing_log(5, PoseModelQuality::Yolo26nPoseExperimental) ==
+                "[obs-auto-framing] pose model missing for generation=5 model_file=yolo26n-pose.onnx; pose "
+                "framing is off until this file is in the plugin's models folder",
+            "missing bundled pose model warning");
+    require(pose_model_missing_log(6, PoseModelQuality::CustomPoseOnnx) ==
+                "[obs-auto-framing] pose model missing for generation=6 model_file=custom path; pose framing "
+                "is off until the custom pose model path points to an existing file",
+            "missing custom pose model warning");
+}
+
 } // namespace
 
 int main() {
@@ -697,6 +760,7 @@ int main() {
         detector_signatures_separate_cpu_and_directml();
         detector_signature_separates_yolox_and_yolo26s();
         onnx_backend_helper_includes_cpu_and_directml_only();
+        missing_model_log_lines_name_the_file_only();
     } catch (const std::exception& error) {
         std::cerr << "settings_tests failed: " << error.what() << '\n';
         return 1;

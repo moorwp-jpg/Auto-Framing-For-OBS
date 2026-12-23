@@ -19,7 +19,7 @@ using Kind = RuntimeObservationCallKind;
 struct Options {
     // Replays every call with this Subject Lock mode instead of the recorded one.
     std::optional<SubjectLockMode> lock_mode;
-    // Applies the Lock Current Person rules in Auto-lock mode, as the plugin does since P18-04b.
+    // Applies the Lock Current Person rules in Auto-lock mode, as the plugin does.
     bool auto_lock_rules = false;
 };
 
@@ -40,6 +40,12 @@ struct Report {
     size_t max_tracks = 0;
     size_t prev_checks = 0;
     size_t prev_check_failures = 0;
+    // Counts every replayed call, including recovered calls.
+    size_t lock_acquisitions = 0;
+    size_t lock_releases_missing = 0;
+    size_t lock_releases_scenery = 0;
+    size_t lock_releases_weak = 0;
+    size_t lock_releases_larger = 0;
 };
 
 template <typename T> T entry_number(std::string_view text, size_t& nonfinite) {
@@ -257,6 +263,7 @@ struct AppliedCall {
     TrackerUpdateOptions options;
     std::vector<PersonTrack> tracks;
     SubjectLockRelease release;
+    SubjectLockAcquisition acquisition;
 };
 
 inline AppliedCall apply_call(ByteTrackTracker& tracker, SubjectLockState& lock, const Call& call,
@@ -273,14 +280,22 @@ inline AppliedCall apply_call(ByteTrackTracker& tracker, SubjectLockState& lock,
                                                 call.detections.values.begin() + call.detections.count);
         result.tracks = tracker.update_at(detections, call.capture_ns != 0 ? call.capture_ns : call.now_ns, call.now_ns,
                                           result.options);
-        result.release = reconcile_subject_lock_after_tracker_update(settings, detections, lock, result.tracks,
-                                                                     call.now_ns, call.auto_release_ms, rules);
+        result.release = reconcile_subject_lock_after_tracker_update(
+            settings, detections, lock, result.tracks, call.now_ns, call.auto_release_ms, rules, &result.acquisition);
     } else {
         result.tracks = tracker.predict(call.now_ns, result.options);
-        result.release = reconcile_subject_lock_after_tracker_prediction(settings, lock, result.tracks, call.now_ns,
-                                                                         call.auto_release_ms, rules);
+        result.release = reconcile_subject_lock_after_tracker_prediction(
+            settings, lock, result.tracks, call.now_ns, call.auto_release_ms, rules, &result.acquisition);
     }
     return result;
+}
+
+inline void count_lock_events(Report& report, const AppliedCall& call) {
+    report.lock_acquisitions += call.acquisition.acquired;
+    report.lock_releases_missing += call.release.reason == SubjectLockReleaseReason::Missing;
+    report.lock_releases_scenery += call.release.reason == SubjectLockReleaseReason::Scenery;
+    report.lock_releases_weak += call.release.reason == SubjectLockReleaseReason::Weak;
+    report.lock_releases_larger += call.release.reason == SubjectLockReleaseReason::Larger;
 }
 
 inline std::vector<int> track_ids(const std::vector<PersonTrack>& tracks) {
@@ -360,7 +375,7 @@ inline Report replay(std::istream& v1, std::istream& v5, std::istream& sidecar, 
         << "sample_sequence,observation_timestamp_ns,source_width,source_height,call_sequence,call_kind,"
            "call_capture_ns,recovered_calls,reset,lock_restored,evaluable,exact,presenter_track_id,presenter_x,"
            "presenter_y,presenter_width,presenter_height,active_ids,lost_ids,lock_mode,lock_ids,lock_lost,"
-           "lock_released,detection_count,detections\n";
+           "lock_released,detection_count,detections,lock_acquired,lock_acquired_ids,lock_release_reason\n";
 
     Report report;
     ByteTrackTracker tracker;
@@ -424,7 +439,7 @@ inline Report replay(std::istream& v1, std::istream& v5, std::istream& sidecar, 
                 prev.lock_external_change_count == last.lock_external_change_count &&
                 prev.reset_count >= last.reset_count && prev.reset_count <= call.reset_count) {
                 reset_if_needed(prev);
-                apply_call(tracker, lock, prev, options);
+                count_lock_events(report, apply_call(tracker, lock, prev, options));
                 last = prev;
                 ++report.recovered_calls;
                 recovered = true;
@@ -440,6 +455,7 @@ inline Report replay(std::istream& v1, std::istream& v5, std::istream& sidecar, 
             ++report.lock_restores;
         }
         const AppliedCall actual = apply_call(tracker, lock, call, options);
+        count_lock_events(report, actual);
         last = call;
         const auto debug = tracker.debug_tracks();
         const PersonTrack* presenter =
@@ -490,7 +506,9 @@ inline Report replay(std::istream& v1, std::istream& v5, std::istream& sidecar, 
             << ',';
         write_ids(out, lock.locked_track_ids);
         out << ',' << lock.locked_subject_lost << ',' << actual.release.released << ',' << call.detections.count << ','
-            << identity_csv.text("call_detections") << '\n';
+            << identity_csv.text("call_detections") << ',' << actual.acquisition.acquired << ',';
+        write_ids(out, track_ids(actual.acquisition.tracks));
+        out << ',' << subject_lock_release_reason_name(actual.release.reason) << '\n';
     }
     if (!out)
         throw std::runtime_error("Identity replay CSV write failed");
@@ -512,7 +530,11 @@ inline void write_report(std::ostream& out, const Report& r) {
         << ",\n  \"truncated_rows\": " << r.truncated_rows << ",\n  \"nonfinite_values\": " << r.nonfinite_values
         << ",\n  \"max_detections\": " << r.max_detections << ",\n  \"max_tracks\": " << r.max_tracks
         << ",\n  \"prev_checks\": " << r.prev_checks << ",\n  \"prev_check_failures\": " << r.prev_check_failures
-        << "\n}\n";
+        << ",\n  \"lock_acquisitions\": " << r.lock_acquisitions
+        << ",\n  \"lock_releases_missing\": " << r.lock_releases_missing
+        << ",\n  \"lock_releases_scenery\": " << r.lock_releases_scenery
+        << ",\n  \"lock_releases_weak\": " << r.lock_releases_weak
+        << ",\n  \"lock_releases_larger\": " << r.lock_releases_larger << "\n}\n";
     if (!out)
         throw std::runtime_error("Identity replay report write failed");
 }

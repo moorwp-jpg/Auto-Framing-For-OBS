@@ -209,7 +209,7 @@ inline PoseBodyObservation derive_pose_body_observation(const PersonPose& pose, 
             body.facing_offset = 0.0f;
         }
     }
-    // Measured on P16-03a's clips; this record-only rule is not calibrated elsewhere.
+    // Measured on recorded test clips; this record-only rule is not calibrated elsewhere.
     if (body.shoulders.visible && !body.head.visible) {
         body.facing = PoseFacing::Away;
         body.facing_offset = 0.0f;
