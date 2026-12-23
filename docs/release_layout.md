@@ -1,4 +1,4 @@
-# v0.3.0 Preview release layout
+# v0.3.1 Preview release layout
 
 `<ObsRoot>` is a local OBS Studio Windows x64 installation, local portable folder, or prepared local runtime folder
 containing `bin\64bit\obs64.exe`. UNC paths and mapped network drives are not supported.
@@ -7,8 +7,8 @@ containing `bin\64bit\obs64.exe`. UNC paths and mapped network drives are not su
 
 | Edition | Build | Package name |
 | --- | --- | --- |
-| CPU | default `third_party/onnxruntime` runtime (NuGet `Microsoft.ML.OnnxRuntime` 1.24.4) | `obs-auto-framing-v0.3.0-windows-x64` |
-| DirectML | runtime staged by `download_onnxruntime_directml.ps1` (ONNX Runtime DirectML 1.24.4, DirectML 1.15.4) | `obs-auto-framing-v0.3.0-windows-x64-directml` |
+| CPU | default `third_party/onnxruntime` runtime (NuGet `Microsoft.ML.OnnxRuntime` 1.24.4) | `obs-auto-framing-v0.3.1-windows-x64` |
+| DirectML | runtime staged by `download_onnxruntime_directml.ps1` (ONNX Runtime DirectML 1.24.4, DirectML 1.15.4) | `obs-auto-framing-v0.3.1-windows-x64-directml` |
 
 `buildspec.json` supplies the name and version. Installer names append `-installer`.
 
@@ -64,21 +64,23 @@ pwsh -NoProfile -File .\scripts\build_installer.ps1
 ```
 
 For each edition, the installer builder verifies the ZIP checksum, compares every staged file with the ZIP, applies
-the edition's allowlist from `installer\payload-policy.json`, takes the v0.3.0 installed hashes from staging, and
+the edition's allowlist from `installer\payload-policy.json`, takes the v0.3.1 installed hashes from staging, and
 generates an Inno include under `out\installer-build\<edition>` before invoking Inno Setup 6. The authoritative policy
 holds only the hashes of earlier public releases, so documentation changes need no policy change, but the ZIPs and
 installers must be rebuilt after any packaged file changes. It creates:
 
 ```text
-out\release\obs-auto-framing-v0.3.0-windows-x64-installer.exe
-out\release\obs-auto-framing-v0.3.0-windows-x64-directml-installer.exe
+out\release\obs-auto-framing-v0.3.1-windows-x64-installer.exe
+out\release\obs-auto-framing-v0.3.1-windows-x64-directml-installer.exe
 ```
 
 each with a `.sha256` file.
 
-Both installers use the same AppId. Each compiles three known installation states: the v0.2.0 installer (11 files),
-v0.3.0 CPU (13 files) and v0.3.0 DirectML (18 files). An installer accepts an existing installation in any of those
-states. The uninstaller accepts only the two v0.3.0 states. The ownership record is
+Both installers use the same AppId. Each compiles five known installation states: the v0.2.0 installer (11 files), and
+the CPU (13 files) and DirectML (18 files) editions of v0.3.0 and v0.3.1. An installer accepts an existing installation
+in any of those states. The uninstaller accepts only the two v0.3.1 states. A release that is missing from
+`installer\payload-policy.json` cannot be upgraded, so add each published release there before the next one. The
+ownership record is
 `data\obs-plugins\obs-auto-framing\installer\install-manifest.ini` (schema 2, with an `Edition` key).
 
 Runtime files go to their normal OBS locations. The installer puts the six documents under
@@ -96,23 +98,23 @@ attack is impossible.
 
 `scripts\test_installer_runtime.ps1` installs, upgrades, switches and uninstalls in disposable portable OBS folders
 under `out\installer-runtime-tests`, with `/CURRENTUSER`. It needs `OBS-Studio-32.2.2-Windows-x64.zip` and the
-published v0.1.1 ZIP, v0.2.0 ZIP and v0.2.0 installer in `out\tools`, and checks each against its pinned SHA-256
-before it creates or changes a test folder. It stops when `obs64.exe` is running or when an uninstall entry for the
-AppId already exists. It never touches a real OBS installation.
+published v0.1.1 ZIP, v0.2.0 ZIP and installer, and v0.3.0 ZIPs and installers of both editions in `out\tools`, and
+checks each against its pinned SHA-256 before it creates or changes a test folder. It stops when `obs64.exe` is running
+or when an uninstall entry for the AppId already exists. It never touches a real OBS installation.
 
 ## Release assets
 
-The v0.3.0 Preview prerelease must contain exactly these eight assets, in this order:
+The v0.3.1 Preview prerelease must contain exactly these eight assets, in this order:
 
 ```text
-obs-auto-framing-v0.3.0-windows-x64-installer.exe
-obs-auto-framing-v0.3.0-windows-x64-installer.exe.sha256
-obs-auto-framing-v0.3.0-windows-x64.zip
-obs-auto-framing-v0.3.0-windows-x64.zip.sha256
-obs-auto-framing-v0.3.0-windows-x64-directml-installer.exe
-obs-auto-framing-v0.3.0-windows-x64-directml-installer.exe.sha256
-obs-auto-framing-v0.3.0-windows-x64-directml.zip
-obs-auto-framing-v0.3.0-windows-x64-directml.zip.sha256
+obs-auto-framing-v0.3.1-windows-x64-installer.exe
+obs-auto-framing-v0.3.1-windows-x64-installer.exe.sha256
+obs-auto-framing-v0.3.1-windows-x64.zip
+obs-auto-framing-v0.3.1-windows-x64.zip.sha256
+obs-auto-framing-v0.3.1-windows-x64-directml-installer.exe
+obs-auto-framing-v0.3.1-windows-x64-directml-installer.exe.sha256
+obs-auto-framing-v0.3.1-windows-x64-directml.zip
+obs-auto-framing-v0.3.1-windows-x64-directml.zip.sha256
 ```
 
 Generated staging, ZIP, checksum and installer files stay ignored by Git and must not be committed.

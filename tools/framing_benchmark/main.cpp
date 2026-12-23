@@ -88,7 +88,7 @@ int main(int argc, char** argv) {
         if (!valid_identifier(scenario_id))
             throw std::runtime_error("--scenario-id must contain only lowercase letters, digits, '_' or '-'.");
         if (!supported_preset(preset_id)) {
-            throw std::runtime_error("--preset must name a known Presenter + ByteTrack + pose-off preset for P15-02: " +
+            throw std::runtime_error("--preset must name a known Presenter + ByteTrack + pose-off preset: " +
                                      preset_id);
         }
 

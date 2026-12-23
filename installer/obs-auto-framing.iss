@@ -1,6 +1,6 @@
 ; Public Auto Framing For OBS installer. Input is the validated public release staging directory.
 
-#define ExpectedAppVersion "0.3.0"
+#define ExpectedAppVersion "0.3.1"
 #define AppName "Auto Framing For OBS"
 #define PluginName "obs-auto-framing"
 #define StableAppId "6E0D52B7-3F4C-4B5F-8F0A-8A1EA8E43E46"
@@ -325,10 +325,13 @@ end;
 function SelectManifestState(AllowPriorVersion: Boolean): Integer;
 var
   State: Integer;
+  LastState: Integer;
   Edition: String;
   Version: String;
   Schema: String;
 begin
+  { State 0 is v0.2.0, states 1 and 2 are this version and later states are v0.3.0. Uninstall accepts only this
+    version. }
   Result := -1;
   Schema := GetIniString('Metadata', 'SchemaVersion', '', ManifestPath());
   Version := GetIniString('Metadata', 'InstalledVersion', '', ManifestPath());
@@ -339,7 +342,10 @@ begin
     Result := 0;
     exit;
   end;
-  for State := 1 to 2 do
+  LastState := 2;
+  if AllowPriorVersion then
+    LastState := CompiledStateCount - 1;
+  for State := 1 to LastState do
     if (Schema = StateSchema(State)) and (Version = StateVersion(State)) and
       (Edition = StateEdition(State)) then
     begin

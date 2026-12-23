@@ -9,8 +9,8 @@ thread, never in the OBS render path.
 
 ## Status
 
-Version 0.3.0 is a preview release for Windows x64. It is built against the OBS Studio 32.1.2 development files and
-was tested with OBS Studio 32.2.2 on Windows 11. To report a bug, follow [SUPPORT.md](SUPPORT.md).
+Version 0.3.1 is a preview release for Windows x64. It is built against the OBS Studio 32.1.2 development files and
+was tested with OBS Studio 32.2.2 on Windows 11. To report a bug, follow [SUPPORT.md](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/SUPPORT.md).
 
 The filter offers:
 
@@ -23,7 +23,7 @@ The filter offers:
 - Subject Lock (Off, Lock Current Person or Manual);
 - framing controls with buttons and hotkeys: pause and resume, wide shot and back to presenter;
 - a **Framing** line and **Runtime Statistics** in the filter dialog, and a read-only
-  [runtime status request](docs/obs_websocket_api.md) for external tools over obs-websocket.
+  [runtime status request](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/obs_websocket_api.md) for external tools over obs-websocket.
 
 ## Choose a package
 
@@ -32,8 +32,8 @@ CPU processing.
 
 | Edition | Installer | Portable ZIP | Use it when |
 | --- | --- | --- | --- |
-| CPU (recommended) | `obs-auto-framing-v0.3.0-windows-x64-installer.exe` | `obs-auto-framing-v0.3.0-windows-x64.zip` | You want the standard package. |
-| DirectML | `obs-auto-framing-v0.3.0-windows-x64-directml-installer.exe` | `obs-auto-framing-v0.3.0-windows-x64-directml.zip` | You want to try GPU processing on a DirectX 12 GPU. |
+| CPU (recommended) | `obs-auto-framing-v0.3.1-windows-x64-installer.exe` | `obs-auto-framing-v0.3.1-windows-x64.zip` | You want the standard package. |
+| DirectML | `obs-auto-framing-v0.3.1-windows-x64-directml-installer.exe` | `obs-auto-framing-v0.3.1-windows-x64-directml.zip` | You want to try GPU processing on a DirectX 12 GPU. |
 
 Install one edition per OBS folder. Running the other edition's installer replaces the installed edition. Every asset
 has a `.sha256` file next to it.
@@ -47,7 +47,7 @@ has a `.sha256` file next to it.
 4. Start OBS, select a video source, open **Filters**, and add the **Auto Framing** video filter.
 
 The installers are not code-signed, so Windows SmartScreen may warn about them. Portable OBS folders, manual ZIP
-installs, upgrades, edition switching and uninstalling are covered in [docs/install.md](docs/install.md).
+installs, upgrades, edition switching and uninstalling are covered in [docs/install.md](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/install.md).
 
 ## First settings
 
@@ -62,7 +62,7 @@ New filters start with settings that suit most single-presenter scenes:
 
 `Presenter Smooth` uses the `Headroom` framing preset. Try `Presenter Fast` for a tighter shot that follows faster,
 `Group` to keep several people in the shot, or `Low CPU` on a busy computer. Filters saved by earlier versions keep
-their own settings. See [troubleshooting](docs/troubleshooting.md) when the framing or the detection is not what you
+their own settings. See [troubleshooting](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/troubleshooting.md) when the framing or the detection is not what you
 expect.
 
 ## Framing controls
@@ -90,7 +90,7 @@ hotkeys under one heading.
 Place Auto Framing above filters that crop or scale the source. If the captured frames and the filter output differ in
 size for a second, presenter tracking moves to and holds the full frame. Video that OBS rotates, such as a Video
 Capture Device with **Autorotation** turning the picture, is not supported; see
-[Framing status](docs/troubleshooting.md#framing-status).
+[Framing status](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/troubleshooting.md#framing-status).
 
 ## GPU processing (DirectML edition)
 
@@ -108,7 +108,7 @@ edition the entry reads **GPU (not available in this package)** and cannot be se
 ## Runtime status for external tools
 
 External tools can read one filter's state through obs-websocket with the vendor request `get_runtime_status`. The
-request only reads state. See [docs/obs_websocket_api.md](docs/obs_websocket_api.md).
+request only reads state. See [docs/obs_websocket_api.md](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/obs_websocket_api.md).
 
 ## Build
 
@@ -232,14 +232,14 @@ pwsh -NoProfile -File .\scripts\build_installer.ps1
 Release outputs:
 
 ```text
-out\release\obs-auto-framing-v0.3.0-windows-x64-installer.exe
-out\release\obs-auto-framing-v0.3.0-windows-x64.zip
-out\release\obs-auto-framing-v0.3.0-windows-x64-directml-installer.exe
-out\release\obs-auto-framing-v0.3.0-windows-x64-directml.zip
+out\release\obs-auto-framing-v0.3.1-windows-x64-installer.exe
+out\release\obs-auto-framing-v0.3.1-windows-x64.zip
+out\release\obs-auto-framing-v0.3.1-windows-x64-directml-installer.exe
+out\release\obs-auto-framing-v0.3.1-windows-x64-directml.zip
 ```
 
-Each has a `.sha256` file. Layouts and installer rules are in [docs/release_layout.md](docs/release_layout.md), and
-the release steps are in [docs/release_checklist.md](docs/release_checklist.md).
+Each has a `.sha256` file. Layouts and installer rules are in [docs/release_layout.md](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/release_layout.md), and
+the release steps are in [docs/release_checklist.md](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/release_checklist.md).
 
 ## GitHub release
 
@@ -279,8 +279,8 @@ cmake --build --preset windows-core-tests
 ctest --test-dir build_tests -C RelWithDebInfo
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), [architecture](docs/architecture.md), [dependencies](docs/dependencies.md)
-and [CI](docs/ci.md).
+See [CONTRIBUTING.md](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/CONTRIBUTING.md), [architecture](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/architecture.md),
+[dependencies](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/dependencies.md) and [CI](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/ci.md).
 
 ## License
 
@@ -299,9 +299,9 @@ This project is licensed under the GNU General Public License version 2 or (at y
   Tracking Sensitivity. Presets keep the Processing choice. Low CPU keeps YOLOX-Tiny and raises Detection Interval.
 - Minimum Zoom limits how wide the crop can go while a subject is tracked, and Max Zoom limits how tight it can go.
   Minimum Zoom defaults to `1.0` and does not stop the return to the full frame when nobody is tracked.
-- New filters start with Subject Lock set to `Lock Current Person`, which locks onto a moving person. Existing
-  filters keep their mode. Clicking **Lock Current Subject** while the mode is Off switches to Manual and locks the
-  current subject.
+- New filters start with Subject Lock set to `Lock Current Person`, which locks the framed person once they move.
+  Existing filters keep their mode. Clicking **Lock Current Subject** while the mode is Off switches to Manual and locks
+  the current subject.
 - Between detector results, ByteTrack predicts track motion so the crop stays responsive when inference is slower
   than the OBS frame rate. If detections go stale, prediction slows and then holds the last box instead of drifting.
 - Supported capture formats include RGBA, BGRA/BGRX, BGR3, Y800, NV12, I420, I422, I444, AYUV, I010, P010, YUY2, UYVY

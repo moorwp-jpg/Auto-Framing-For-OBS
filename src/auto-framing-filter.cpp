@@ -881,26 +881,6 @@ const char* runtime_status_to_string(RuntimeStatus status) {
     }
 }
 
-const char* detector_model_quality_display(DetectorModelQuality quality) {
-    switch (quality) {
-    case DetectorModelQuality::FastNano:
-        return "Fast - YOLOX-Nano";
-    case DetectorModelQuality::AccurateSmall:
-        return "Accurate / Slower - YOLOX-S";
-    case DetectorModelQuality::Custom:
-        return "Custom ONNX";
-    case DetectorModelQuality::Yolo26sExperimental:
-        return "YOLO26s Experimental";
-    case DetectorModelQuality::Yolo26mExperimental:
-        return "YOLO26m Experimental";
-    case DetectorModelQuality::CustomYolo:
-        return "Custom YOLO ONNX";
-    case DetectorModelQuality::BalancedTiny:
-    default:
-        return "Balanced - YOLOX-Tiny";
-    }
-}
-
 const char* tracking_algorithm_display(TrackingAlgorithm algorithm) {
     return algorithm == TrackingAlgorithm::SimpleIou ? "Simple IoU" : "ByteTrack";
 }
@@ -1101,22 +1081,6 @@ void apply_user_preset_to_obs_data(obs_data_t* settings, const UserPresetDefinit
     obs_data_set_double(settings, setting_keys::bytetrack_new_track_thresh, 0.0);
     obs_data_set_double(settings, setting_keys::bytetrack_match_thresh, 0.0);
     obs_data_set_int(settings, setting_keys::bytetrack_track_buffer_frames, 0);
-}
-
-std::string format_track_ids(std::vector<int> ids) {
-    ids = sorted_unique_ids(std::move(ids));
-    if (ids.empty()) {
-        return "none";
-    }
-
-    std::string formatted;
-    for (size_t i = 0; i < ids.size(); ++i) {
-        if (i > 0) {
-            formatted += ", ";
-        }
-        formatted += std::to_string(ids[i]);
-    }
-    return formatted;
 }
 
 std::string format_subject_lock_status(const RuntimeInfo& runtime) {
@@ -1732,9 +1696,9 @@ ModelResolution resolve_model_path(const AutoFramingSettings& settings, bool log
             false};
 }
 
-ModelResolution resolve_pose_model_path(const AutoFramingSettings& settings) {
+ModelResolution resolve_pose_model_path(const AutoFramingSettings& settings, bool log_configured_missing) {
     if (pose_model_quality_uses_custom_path(settings.pose_model_quality)) {
-        return resolve_custom_model_path(settings.pose_model_path, true);
+        return resolve_custom_model_path(settings.pose_model_path, log_configured_missing);
     }
     const char* filename = pose_model_filename(settings.pose_model_quality);
     char* module_model_path = obs_module_file((std::string("models/") + filename).c_str());
@@ -2302,6 +2266,8 @@ void detection_worker_loop_impl(AutoFramingFilter* filter) {
                 pose_estimator.reset();
                 pose_signature.clear();
             }
+            const bool candidate_available = candidate.available;
+            const RuntimeStatus candidate_status = candidate.status;
             const bool installed = publish_worker_state(filter, frame_generation, [&] {
                 detector = std::move(candidate.detector);
                 detector_session_available = candidate.available;
@@ -2329,12 +2295,23 @@ void detection_worker_loop_impl(AutoFramingFilter* filter) {
             }
             if (rebuilding && detector_session_available && detector_provider == OnnxExecutionProvider::DirectMl)
                 blog(LOG_INFO, "%s", directml_rebuilt_log());
-            blog(LOG_INFO,
-                 "[obs-auto-framing] detector initialized for generation=%llu backend=%s model_family=%s "
-                 "model_variant=%s",
-                 static_cast<unsigned long long>(frame_generation), detector_backend_display(backend),
-                 model_family_display(settings.model_family),
-                 detector_model_quality_display(settings.detector_model_quality));
+            const auto generation = static_cast<unsigned long long>(frame_generation);
+            if (candidate_available) {
+                blog(LOG_INFO,
+                     "[obs-auto-framing] detector initialized for generation=%llu backend=%s model_family=%s "
+                     "model_variant=%s",
+                     generation, detector_backend_display(backend), model_family_display(settings.model_family),
+                     detector_model_quality_display(settings.detector_model_quality));
+            } else if (candidate_status == RuntimeStatus::ModelMissing) {
+                blog(LOG_WARNING, "%s",
+                     detector_model_missing_log(generation, settings.model_family, settings.detector_model_quality)
+                         .c_str());
+            } else {
+                blog(LOG_WARNING, "%s",
+                     detector_unavailable_log(generation, backend, settings.model_family,
+                                              settings.detector_model_quality)
+                         .c_str());
+            }
         }
 
         filter->detector_worker_busy.store(true, std::memory_order_release);
@@ -2477,9 +2454,10 @@ void detection_worker_loop_impl(AutoFramingFilter* filter) {
         if (current_worker_stopping(filter))
             continue;
         // Disabled pose never consumes the model path, so avoid filesystem checks.
+        // The per-cycle check is silent. Log a missing model once per pose signature.
         ModelResolution pose_model;
         if (schedule.enabled)
-            pose_model = resolve_pose_model_path(settings);
+            pose_model = resolve_pose_model_path(settings, false);
 
         if (skip_reason == PoseSkipReason::None && delivery.begin_pose()) {
             // Recheck immediately before initialization/inference so fresh detection work and reacquisition always win.
@@ -2510,6 +2488,13 @@ void detection_worker_loop_impl(AutoFramingFilter* filter) {
                         continue;
                     pose_estimator = std::move(candidate);
                     pose_signature = requested_pose_signature;
+                    if (!pose_model.found) {
+                        resolve_pose_model_path(settings, true);
+                        blog(LOG_WARNING, "%s",
+                             pose_model_missing_log(static_cast<unsigned long long>(frame_generation),
+                                                    settings.pose_model_quality)
+                                 .c_str());
+                    }
                 }
                 pose_model_loaded = pose_estimator != nullptr && pose_estimator->ready();
                 if (!pose_model_loaded) {
@@ -3852,6 +3837,7 @@ void auto_framing_video_tick_impl(void* data, float seconds, bool& refresh_frami
     RuntimeObservationCropReplay crop_replay;
     RuntimeObservationIdentity identity;
     SubjectLockRelease subject_lock_release;
+    SubjectLockAcquisition subject_lock_acquisition;
     bool frame_size_guard_changed = false;
     const ByteTrackConfig lock_tracker_config = bytetrack_config_from_settings(settings);
     const uint32_t auto_release_after_ms = lock_tracker_config.locked_recently_lost_recovery_ms;
@@ -3889,12 +3875,13 @@ void auto_framing_video_tick_impl(void* data, float seconds, bool& refresh_frami
                                                      tracker_options);
             subject_lock_release = reconcile_subject_lock_after_tracker_update(
                 settings, detections_to_track, filter->subject_lock, filter->tracks, now, auto_release_after_ms,
-                auto_lock_rules);
+                auto_lock_rules, &subject_lock_acquisition);
         } else {
             ++filter->tracker_call_sequence;
             filter->tracks = predict_selected_tracker(filter, settings, now, tracker_options);
             subject_lock_release = reconcile_subject_lock_after_tracker_prediction(
-                settings, filter->subject_lock, filter->tracks, now, auto_release_after_ms, auto_lock_rules);
+                settings, filter->subject_lock, filter->tracks, now, auto_release_after_ms, auto_lock_rules,
+                &subject_lock_acquisition);
         }
         filter->debug_tracks = selected_tracker_debug_tracks(filter, settings.tracking_algorithm);
 
@@ -4007,11 +3994,12 @@ void auto_framing_video_tick_impl(void* data, float seconds, bool& refresh_frami
         }
     }
 
+    // One update can acquire and release a lock, so log the acquisition first.
+    if (subject_lock_acquisition.acquired) {
+        blog(LOG_INFO, "%s", subject_lock_acquired_log(subject_lock_acquisition, width, height).c_str());
+    }
     if (subject_lock_release.released) {
-        blog(LOG_INFO,
-             "[obs-auto-framing] subject lock released automatically; locked subject missing for %llu ms; ids=%s",
-             static_cast<unsigned long long>(subject_lock_release.lost_ms),
-             format_track_ids(subject_lock_release.released_ids).c_str());
+        blog(LOG_INFO, "%s", subject_lock_release_log(subject_lock_release).c_str());
     }
 
     set_runtime_detection_age(filter, last_detection_timestamp_ns, detection_age_ms, settings.detection_interval_ms,

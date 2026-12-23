@@ -90,6 +90,27 @@ function Get-InnoSetupVersion {
     throw "Could not determine a nonzero Inno Setup compiler version from FileVersionInfo: $CompilerPath"
 }
 
+function Get-PreviousInstallerReleases {
+    # The published releases that setup recognizes, in policy order. v0.1.1 had no installer.
+    @(
+        @{ Version = "0.1.1"; Suffix = ""; Edition = "cpu" }
+        @{ Version = "0.2.0"; Suffix = ""; Edition = "cpu"; SchemaVersion = 1; PayloadCount = 11 }
+        @{ Version = "0.3.0"; Suffix = ""; Edition = "cpu"; SchemaVersion = 2; PayloadCount = 13 }
+        @{ Version = "0.3.0"; Suffix = "-directml"; Edition = "directml"; SchemaVersion = 2; PayloadCount = 18 }
+    )
+}
+
+function Get-InstallerReleaseHash {
+    param($Item, [string]$Version, [string]$Edition)
+
+    # A release hash without an edition applies to every edition that ships the file.
+    $entries = @($Item.releaseHashes | Where-Object {
+        $_.version -ceq $Version -and ($null -eq $_.edition -or $_.edition -ceq $Edition)
+    })
+    if ($entries.Count -ne 1) { throw "Missing v$Version $Edition installer-state hash for '$($Item.id)'." }
+    return $entries[0].sha256
+}
+
 function Read-InstallerPolicy {
     param([string]$PolicyPath = (Get-InstallerPolicyPath))
 
@@ -131,8 +152,11 @@ function Read-InstallerPolicy {
         if ($item.releaseHashes -isnot [array]) { throw "Missing release hashes for '$($item.id)'." }
         $versions = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
         foreach ($entry in $item.releaseHashes) {
-            if ($entry.version -cnotin @("0.1.1", "0.2.0") -or -not $versions.Add($entry.version) -or
-                $entry.sha256 -cnotmatch '^[0-9a-f]{64}$') {
+            $entryEditions = if ($null -eq $entry.edition) { $item.editions } else { @($entry.edition) }
+            if ($entry.version -cnotin @("0.1.1", "0.2.0", "0.3.0") -or $entry.sha256 -cnotmatch '^[0-9a-f]{64}$' -or
+                @($entryEditions | Where-Object {
+                    $_ -cnotin $item.editions -or -not $versions.Add("$($entry.version) $_")
+                }).Count) {
                 throw "Invalid recognized manual-upgrade hash for '$($item.id)'."
             }
         }
@@ -148,15 +172,18 @@ function Read-InstallerPolicy {
         throw "CPU payload must match the first 13 DirectML IDs."
     }
     $null = Get-PreviousInstallerAssets -Document $document
-    $old = @($document.previousReleases | Where-Object version -CEQ "0.2.0")[0].installerState
-    if ($old.schemaVersion -cne 1 -or $old.edition -cne "cpu" -or
-        ($old.payloadIds -join '|') -cne ($cpuIds[0..10] -join '|')) {
-        throw "Invalid v0.2.0 installer state."
-    }
-    foreach ($id in $old.payloadIds) {
-        $item = @($document.payload | Where-Object id -CEQ $id)[0]
-        if ("0.2.0" -cnotin $item.releaseHashes.version) {
-            throw "Missing v0.2.0 installer-state hash for '$id'."
+    $releases = Get-PreviousInstallerReleases
+    for ($index = 0; $index -lt $releases.Count; $index++) {
+        $release = $releases[$index]
+        if (-not $release.PayloadCount) { continue }
+        $state = $document.previousReleases[$index].installerState
+        if ($state.schemaVersion -cne $release.SchemaVersion -or $state.edition -cne $release.Edition -or
+            ($state.payloadIds -join '|') -cne ($dmlIds[0..($release.PayloadCount - 1)] -join '|')) {
+            throw "Invalid v$($release.Version) $($release.Edition) installer state."
+        }
+        foreach ($id in $state.payloadIds) {
+            $item = @($document.payload | Where-Object id -CEQ $id)[0]
+            $null = Get-InstallerReleaseHash -Item $item -Version $release.Version -Edition $release.Edition
         }
     }
     return $document
@@ -165,18 +192,21 @@ function Read-InstallerPolicy {
 function Get-PreviousInstallerAssets {
     param($Document = (Read-InstallerPolicy))
 
-    if ($Document.previousReleases.Count -ne 2) { throw "Expected two previous releases." }
+    $expected = Get-PreviousInstallerReleases
+    if ($Document.previousReleases.Count -ne $expected.Count) {
+        throw "Expected $($expected.Count) previous release packages."
+    }
     $pins = [ordered]@{}
-    foreach ($version in "0.1.1", "0.2.0") {
-        $entries = @($Document.previousReleases | Where-Object version -CEQ $version)
-        if ($entries.Count -ne 1) { throw "Missing or ambiguous pins for v$version." }
-        $release = $entries[0]
-        $stem = "obs-auto-framing-v$version-windows-x64"
+    for ($index = 0; $index -lt $expected.Count; $index++) {
+        $version = $expected[$index].Version
+        $release = $Document.previousReleases[$index]
+        if ($release.version -cne $version) { throw "Missing or misplaced pins for v$version." }
+        $stem = "obs-auto-framing-v$version-windows-x64$($expected[$index].Suffix)"
         if ($release.zipAsset -cne "$stem.zip" -or $release.zipSHA256 -cnotmatch '^[0-9a-f]{64}$') {
             throw "Invalid public ZIP pin for v$version."
         }
         $pins[$release.zipAsset] = $release.zipSHA256
-        if ($version -ceq "0.2.0") {
+        if ($expected[$index].PayloadCount) {
             if ($release.installerAsset -cne "$stem-installer.exe" -or $release.installerSHA256 -cnotmatch '^[0-9a-f]{64}$') {
                 throw "Invalid public installer pin for v$version."
             }
@@ -273,7 +303,9 @@ function Get-ResolvedInstallerPayloadPolicy {
             Shared = $item.shared
             RecognizedManualUpgrade = $item.recognizedManualUpgrade
             RemoveOnUninstall = $item.removeOnUninstall
-            PreviousHashes = @($item.releaseHashes | ForEach-Object sha256)
+            PreviousHashes = @($item.releaseHashes | Where-Object {
+                $null -eq $_.edition -or $_.edition -ceq $Edition
+            } | ForEach-Object sha256)
             InstalledHash = (Get-FileHash -LiteralPath $source).Hash.ToLowerInvariant()
         }
     }
@@ -283,20 +315,29 @@ function Get-InstallerKnownStates {
     param([object[]]$CpuPolicy, [object[]]$DirectMLPolicy)
 
     $document = Read-InstallerPolicy
-    $old = @($document.previousReleases | Where-Object version -CEQ "0.2.0")[0]
-    $oldRecords = @(foreach ($id in $old.installerState.payloadIds) {
-        $item = @($document.payload | Where-Object id -CEQ $id)[0]
+    $previous = @(foreach ($release in $document.previousReleases | Where-Object { $_.installerState }) {
+        $state = $release.installerState
+        $records = @(foreach ($id in $state.payloadIds) {
+            $item = @($document.payload | Where-Object id -CEQ $id)[0]
+            [pscustomobject]@{
+                Id = $item.id
+                RelativePath = $item.relativePath
+                InstalledHash = Get-InstallerReleaseHash -Item $item -Version $release.version -Edition $state.edition
+                Shared = $item.shared
+                RemoveOnUninstall = $item.removeOnUninstall
+            }
+        })
         [pscustomobject]@{
-            Id = $item.id
-            RelativePath = $item.relativePath
-            InstalledHash = @($item.releaseHashes | Where-Object version -CEQ $old.version)[0].sha256
-            Shared = $item.shared
-            RemoveOnUninstall = $item.removeOnUninstall
+            SchemaVersion = [string]$state.schemaVersion; Version = $release.version
+            Edition = $(if ($state.schemaVersion -ceq 1) { "" } else { $state.edition })
+            Current = $false; Records = $records
         }
     })
-    [pscustomobject]@{ SchemaVersion = "1"; Version = $old.version; Edition = ""; Records = $oldRecords }
-    [pscustomobject]@{ SchemaVersion = "2"; Version = "0.3.0"; Edition = "cpu"; Records = $CpuPolicy }
-    [pscustomobject]@{ SchemaVersion = "2"; Version = "0.3.0"; Edition = "directml"; Records = $DirectMLPolicy }
+    # The installer script relies on this order: v0.2.0, this version's two editions, then v0.3.0's two editions.
+    $previous[0]
+    [pscustomobject]@{ SchemaVersion = "2"; Version = "0.3.1"; Edition = "cpu"; Current = $true; Records = $CpuPolicy }
+    [pscustomobject]@{ SchemaVersion = "2"; Version = "0.3.1"; Edition = "directml"; Current = $true; Records = $DirectMLPolicy }
+    $previous[1..2]
 }
 
 function Test-InstallerRootLocationPolicy {
@@ -403,7 +444,8 @@ function Test-InstallerOwnershipManifest {
     else { $null -ne $metadata.PSObject.Properties["Edition"] }
     $matches = @($States | Where-Object {
         $_.SchemaVersion -ceq $metadata.SchemaVersion -and $_.Version -ceq $metadata.InstalledVersion -and
-            (($_.SchemaVersion -ceq "1" -and -not $hasEdition -and -not $Uninstall) -or
+            ($_.Current -or -not $Uninstall) -and
+            (($_.SchemaVersion -ceq "1" -and -not $hasEdition) -or
                 ($_.SchemaVersion -ceq "2" -and $hasEdition -and $_.Edition -ceq $metadata.Edition))
     })
     if ($matches.Count -ne 1) {

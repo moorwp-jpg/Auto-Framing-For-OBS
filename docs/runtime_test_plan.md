@@ -79,7 +79,8 @@ install them into a disposable portable OBS folder instead; see [installation](i
      those files are installed.
    - Confirm the runtime Detection model and Model path fields update after **Refresh Runtime Status**.
    - Set Detection Model to `Custom ONNX`, select a valid model path, and confirm it loads.
-   - Confirm OBS does not crash if a selected model file is missing; the status should show `Model missing`.
+   - Confirm OBS does not crash if a selected model file is missing; the status should show `Model missing`, and the OBS
+     log should have one `detector model missing` warning that names the file.
 
 9. Manual Subject Lock in Presenter mode
    - Set Tracking Mode to `Presenter`.
@@ -102,6 +103,15 @@ install them into a disposable portable OBS folder instead; see [installation](i
     - Confirm the status changes from waiting to locked and the crop stays on that person if another person enters.
     - Leave the frame for more than five seconds and come back; confirm the lost lock releases and framing resumes on
       whoever moves into the frame first.
+    - Confirm the OBS log has a `subject lock acquired automatically` line for each automatic lock and a
+      `subject lock released automatically; reason=missing` line for the release.
+    - Sit still with a smaller person moving in view, for example on a screen, then move; confirm the lock takes you, not
+      the smaller person.
+    - If the lock is on a clearly smaller person, stay still in view; confirm a
+      `subject lock released automatically; reason=larger` line within a few seconds and that the framing returns to you.
+      To cause that lock with a person on a screen, keep the video playing, cover the camera for 15 seconds, uncover it
+      from outside the picture, and wait until the framing has stayed on the person on the screen for 30 seconds before
+      you sit down.
     - Click `Unlock Subject`; confirm it does not relock until the frame has gone empty and a subject appears again.
 
 11. Group lock

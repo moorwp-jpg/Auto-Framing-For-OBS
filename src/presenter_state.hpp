@@ -64,7 +64,7 @@ inline constexpr double presenter_motion_time_constant_seconds = 0.25;
 enum class PresenterPosture { Unknown, Standing, Seated, Crouched };
 enum class PresenterScaleSource { None, Shoulders, Torso };
 
-// Fixed from one person in one room (P16-03a); record-only, not general calibration.
+// Fixed from recordings of one person in one room; record-only, not general calibration.
 inline constexpr double presenter_standing_knee_drop = 0.585;
 inline constexpr double presenter_seated_knee_drop = 0.33;
 inline constexpr double presenter_minimum_knee_confidence = 0.5;

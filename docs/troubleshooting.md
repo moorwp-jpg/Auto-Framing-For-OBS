@@ -40,7 +40,7 @@ Confirm you launched OBS from the same folder you installed into. If you use an 
 executable under the matching `rundir\<Config>` folder.
 
 Open the OBS log and search for `obs-auto-framing`. You should see the load message, for example
-`[obs-auto-framing] loaded (version 0.3.0 Preview; public build, commit <commit>)`, and the filter registration.
+`[obs-auto-framing] loaded (version 0.3.1 Preview; public build, commit <commit>)`, and the filter registration.
 
 ## Missing onnxruntime.dll
 
@@ -50,7 +50,7 @@ OBS must find `onnxruntime.dll` beside the plugin DLL:
 <ObsRuntimeRoot>\obs-plugins\64bit\onnxruntime.dll
 ```
 
-For an installer release, close OBS and run the installer again to repair. For a manual release, extract the v0.3.0
+For an installer release, close OBS and run the installer again to repair. For a manual release, extract the v0.3.1
 ZIP for your edition into the OBS folder again. Both include `onnxruntime.dll`. The installer reuses an identical
 existing runtime and refuses to silently replace a different shared runtime.
 
@@ -82,7 +82,13 @@ The bundled model filenames are:
 Custom ONNX uses only the Custom Model Path selected in the filter settings.
 
 If no model exists, OBS should not crash. The filter status shows `Model missing`, and the crop eases back to the full
-frame. Every v0.3.0 Preview installer and ZIP includes `yolox_tiny.onnx`.
+frame. Every v0.3.1 Preview installer and ZIP includes `yolox_tiny.onnx`.
+
+The OBS log names the missing file once for each detector change, for example:
+
+```text
+[obs-auto-framing] detector model missing for generation=2 model_family=YOLOX model_variant=Accurate / Slower - YOLOX-S model_file=yolox_s.onnx; person detection is off until this file is in the plugin's models folder or another model is chosen
+```
 
 ## crop.effect Not Loading
 
@@ -204,10 +210,13 @@ filters saved by an earlier version that never chose a mode. To change it, open 
 `Off`, `Lock Current Person` or `Manual` under **Subject Lock Mode**.
 
 - `Off` disables lock behavior.
-- `Lock Current Person` waits for a moving person before it locks. A person who stays in one place is framed as with
-  `Off` until they move. After one second without a firm match, the lock releases if someone else is clearly detected
-  away from the locked box. It also releases if the lock lands on remembered scenery. If the track is lost past its
-  recovery window, the lock releases and waits for the next moving person.
+- `Lock Current Person` waits for a moving person before it locks. In Presenter mode it locks only the person that
+  `Off` would frame, once that person moves, so while you are framed, a smaller person moving elsewhere, such as someone
+  on a screen, is not locked instead. A person who stays in one place is framed as with `Off` until they move. After one
+  second without a firm match, the lock releases if someone else is clearly detected away from the locked box. It also
+  releases if the lock lands on remembered scenery, or if a person at least 1.5 times larger than the locked person
+  stays in one place beside them for three seconds. If the track is lost past its recovery window, the lock releases and
+  waits for the next moving person.
 - `Manual` waits for you to click `Lock Current Subject`.
 - In Presenter mode, manual lock stores the current dominant presenter track ID.
 - In Group mode, manual lock stores all current active track IDs.
@@ -218,6 +227,32 @@ Subject Lock resets when the processing choice, the selected model or the tracki
 tracks are not created and other tracks are not sent to the crop controller. Automatic release applies only to
 `Lock Current Person`; `Manual` keeps its lock until you unlock or reset it. In `Lock Current Person` mode, a lock set
 with `Lock Current Subject` is released the same way, because the mode stays the same.
+
+`Lock Current Person` compares sizes in the picture, so it has these limits:
+
+- Someone who looks at least 1.5 times larger than you and stands still beside you for three seconds takes the framing.
+  Use `Manual` when other people will stand close to the camera.
+- If the lock is on a person on a screen who looks larger than about two thirds of your size, it is not handed back to
+  you. Use `Manual`, or move the screen out of the picture.
+
+The OBS log shows each automatic lock with its track ID, box in source pixels and confidence, and gives the reason for
+each automatic release:
+
+```text
+[obs-auto-framing] subject lock acquired automatically; ids=3; candidates=1 tracks=2; frame=1920x1080; track 3 box=812,402,236,544 confidence=0.87
+[obs-auto-framing] subject lock released automatically; reason=scenery; locked subject is on a spot marked as scenery; ids=3
+```
+
+| Reason | Meaning |
+| --- | --- |
+| `missing` | The track was lost past its recovery window. |
+| `scenery` | The locked track was on a remembered scenery spot. |
+| `weak` | The lock had no firm match for at least one second while someone else was clearly detected. |
+| `larger` | Someone at least 1.5 times larger stayed in one place beside the locked person for three seconds. |
+
+For `larger`, the locked person's size is their current box or its average over up to the last 10 seconds, whichever is
+larger, so a presenter who is briefly covered keeps the lock. The framing then follows the person that `Off` would
+frame, and the lock waits for that person to move.
 
 ## Lost Tracks Stay Too Long Or Vanish Too Quickly
 
@@ -308,7 +343,7 @@ Search the OBS log for these startup messages:
 - `[obs-auto-framing] obs-websocket not available; runtime status request not registered.` The optional request could
   not be registered. The filter keeps working.
 
-See the [runtime status API](obs_websocket_api.md) for the call format.
+See the [runtime status API](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/obs_websocket_api.md) for the call format.
 
 ## Runtime Statistics
 
@@ -338,15 +373,16 @@ Useful log lines include:
 
 - the load message with the version and build label, and the filter registration;
 - the processing choice and detector selection;
-- the resolved model path;
+- the resolved model path, or the name of a missing model file;
 - ONNX Runtime start success or failure, and `DirectML GPU selection` for GPU processing;
 - input and output tensor shapes;
+- each automatic subject lock and the reason for each automatic release;
 - throttled detection counts and inference time;
 - throttled `performance` lines with `capture_ms_avg`, `worker_convert_ms_avg`, `inference_ms`, `detections`,
   `detection_latency_*`, `onnx_capture_skip_fps` and the crop delta and jump fields;
 - throttled crop rectangle logs when Debug Overlay is enabled.
 
-Remove private details before sharing a log; see [SUPPORT.md](../SUPPORT.md).
+Remove private details before sharing a log; see [SUPPORT.md](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/SUPPORT.md).
 
 ## Installer Is Refused
 
@@ -359,8 +395,10 @@ Remove private details before sharing a log; see [SUPPORT.md](../SUPPORT.md).
   `onnxruntime_providers_shared.dll`, exists in `obs-plugins\64bit`, setup stops instead of replacing a runtime that
   another plugin may share. Use a separate OBS folder or review compatibility before a manual installation.
 - If an expected plugin file is unknown or locally modified, setup names its relative path and stops before writing
-  any file. It does not back up or overwrite unknown files. Files from the other edition's v0.3.0 ZIP count as
-  unknown; see [Upgrades](install.md#upgrades).
+  any file. It does not back up or overwrite unknown files. Files from the other edition's v0.3.0 or v0.3.1 ZIP count
+  as unknown; see [Upgrades](install.md#upgrades).
+- If setup reports that the version or edition does not match a supported installation, the installed version may be
+  newer. Uninstall it before you install an older one.
 - Repair reuses the previously selected OBS folder. If that folder moved or no longer contains
   `bin\64bit\obs64.exe`, browse to a valid folder or pass `/DIR=<valid root>` in silent mode.
 - The installers are not code-signed. Windows SmartScreen may warn; check the `.sha256` file from the GitHub Release.

@@ -29,9 +29,9 @@ Include the selected model and refreshed Runtime Statistics when safe.
 Auto Framing For OBS loads ONNX model files with ONNX Runtime. A crafted model file can exploit flaws in ONNX
 Runtime, so load only model files you trust. Release packaging checks the bundled YOLOX models against pinned
 hashes. A custom model path loads whatever file it names.
-[Dependencies and licences](docs/dependencies.md) lists the known ONNX Runtime issues.
+[Dependencies and licences](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/dependencies.md) lists the known ONNX Runtime issues.
 
-The optional runtime status request ([runtime status API](docs/obs_websocket_api.md)) only reads state. It is served
+The optional runtime status request ([runtime status API](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/obs_websocket_api.md)) only reads state. It is served
 by obs-websocket, which listens on every network interface when its server is on. Keep obs-websocket authentication
 on.
 

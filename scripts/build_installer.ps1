@@ -96,6 +96,7 @@ function New-InnoPayloadPolicyInclude {
     $lines.Add("{ Generated from installer/payload-policy.json and validated staging. }")
     $lines.Add("const")
     $lines.Add("  CompiledState = $EditionState;")
+    $lines.Add("  CompiledStateCount = $($States.Count);")
     $lines.Add("  CompiledEdition = $(ConvertTo-InnoString $state.Edition);")
     $lines.Add("  CompiledPayloadCount = $($policy.Count);")
     $lines.Add("  CompiledMaxPayloadCount = $($States[2].Records.Count);")

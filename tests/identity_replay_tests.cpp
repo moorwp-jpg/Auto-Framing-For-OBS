@@ -23,6 +23,7 @@ struct Session {
     std::ostringstream presenter;
     std::ostringstream identity;
     uint64_t rows = 0;
+    Report lock_events;
 
     Session() {
         live << runtime_observation_csv_header() << '\n';
@@ -207,7 +208,7 @@ void run_tests() {
             "Detection truncation persists through the end of the replay");
 }
 
-Session simulate_rules() {
+Session simulate_rules(bool recover_first_acquisition = false) {
     constexpr size_t restore_tick = 20;
     constexpr size_t tracker_reset_tick = 34;
     constexpr auto mode = TrackingMode::Presenter;
@@ -221,7 +222,7 @@ Session simulate_rules() {
     ByteTrackTracker tracker;
     SubjectLockState lock;
     Call previous;
-    for (size_t tick = 0; tick < 50; ++tick) {
+    for (size_t tick = 0; tick < 125; ++tick) {
         if (tick == restore_tick) {
             require(!lock.locked_track_ids.empty(), "T7 fixture must have motion history when the lock is restored");
             reset_subject_lock(lock);
@@ -255,20 +256,31 @@ Session simulate_rules() {
         tracker.set_config(config);
         std::vector<PersonTrack> returned;
         SubjectLockRelease release;
+        SubjectLockAcquisition acquisition;
         if (update) {
-            const float x = tick < 5 ? 100.0f : 100.0f + 16.0f * static_cast<float>(std::min(tick - 4, size_t{10}));
-            detections.push_back({{x, 100, 200, 400}, 0.9f, 0});
+            if (tick < 65) {
+                const size_t first_motion = tick < 5 ? 0 : std::min(tick - 4, size_t{10});
+                const size_t second_motion = tick < 50 ? 0 : tick - 50;
+                const float x = 100.0f + 16.0f * static_cast<float>(first_motion + second_motion);
+                detections.push_back({{x, 100, 200, 400}, 0.9f, 0});
+            }
             call.capture_ns = call.now_ns;
             returned = tracker.update_at(detections, call.capture_ns, call.now_ns, options);
             release = reconcile_subject_lock_after_tracker_update(settings, detections, lock, returned, call.now_ns,
-                                                                  call.auto_release_ms, rules);
+                                                                  call.auto_release_ms, rules, &acquisition);
         } else {
             returned = tracker.predict(call.now_ns, options);
             release = reconcile_subject_lock_after_tracker_prediction(settings, lock, returned, call.now_ns,
-                                                                      call.auto_release_ms, rules);
+                                                                      call.auto_release_ms, rules, &acquisition);
         }
         if (tick == restore_tick)
             require(lock.locked_track_ids.empty(), "T7 restored lock must wait for fresh movement");
+
+        session.lock_events.lock_acquisitions += acquisition.acquired;
+        session.lock_events.lock_releases_missing += release.reason == SubjectLockReleaseReason::Missing;
+        session.lock_events.lock_releases_scenery += release.reason == SubjectLockReleaseReason::Scenery;
+        session.lock_events.lock_releases_weak += release.reason == SubjectLockReleaseReason::Weak;
+        session.lock_events.lock_releases_larger += release.reason == SubjectLockReleaseReason::Larger;
 
         call.config = tracker.config();
         call.detections.capture(detections);
@@ -300,6 +312,8 @@ Session simulate_rules() {
         sample.subject_lock_lost = lock.locked_subject_lost;
         sample.detection_result_consumed = update;
         sample.detection_count = detections.size();
+        if (recover_first_acquisition && acquisition.acquired && session.lock_events.lock_acquisitions == 1)
+            continue;
         session.record(sample);
     }
     return session;
@@ -313,7 +327,7 @@ Report replay_with_options(const Session& session, const Options& options, std::
 }
 
 void run_rules_tests() {
-    const auto session = simulate_rules();
+    const auto session = simulate_rules(true);
     Options options;
     options.auto_lock_rules = true;
     std::ostringstream exact_output;
@@ -323,6 +337,30 @@ void run_rules_tests() {
                 exact.lock_restores == 1,
             "T7 rules replay mismatch at row " + std::to_string(exact.first_mismatch_sequence) + " " +
                 exact.first_mismatch_field);
+    require(exact.recovered_calls == 1 && session.lock_events.lock_acquisitions > 1 &&
+                session.lock_events.lock_releases_missing > 0,
+            "T7 fixture must exercise a recovered acquisition, a row acquisition, and a release");
+    require(exact.lock_acquisitions == session.lock_events.lock_acquisitions &&
+                exact.lock_releases_missing == session.lock_events.lock_releases_missing &&
+                exact.lock_releases_scenery == session.lock_events.lock_releases_scenery &&
+                exact.lock_releases_weak == session.lock_events.lock_releases_weak &&
+                exact.lock_releases_larger == session.lock_events.lock_releases_larger,
+            "T7 replay lock event counts differ from the simulation");
+
+    const auto exact_csv_text = exact_output.str();
+    const auto exact_header_end = exact_csv_text.find('\n');
+    require(exact_header_end != std::string::npos, "T7 rules replay must emit a CSV header");
+    std::istringstream exact_rows(exact_csv_text);
+    CsvReader exact_csv(exact_rows, exact_csv_text.substr(0, exact_header_end));
+    size_t row_acquisitions = 0;
+    while (exact_csv.next()) {
+        const bool acquired = exact_csv.number<bool>("lock_acquired");
+        require(acquired == !exact_csv.text("lock_acquired_ids").empty(), "T7 acquisition flag disagrees with IDs");
+        require((exact_csv.text("lock_release_reason") == "none") == !exact_csv.number<bool>("lock_released"),
+                "T7 release flag disagrees with the reason");
+        row_acquisitions += acquired;
+    }
+    require(row_acquisitions + 1 == exact.lock_acquisitions, "T7 recovered acquisition must appear only in the report");
     require(session.run().mismatch_rows > 0, "T7 legacy replay unexpectedly matched the rules recording");
 
     options.lock_mode = SubjectLockMode::Off;
