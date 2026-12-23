@@ -39,6 +39,65 @@
           "notices"
         ]
       }
+    },
+    {
+      "version": "0.3.0",
+      "release": "https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases/tag/v0.3.0",
+      "zipAsset": "obs-auto-framing-v0.3.0-windows-x64.zip",
+      "zipSHA256": "af6b70c92ed1d9c747e62d873f695fd145831d292139065218f347dfeba1d9e1",
+      "installerAsset": "obs-auto-framing-v0.3.0-windows-x64-installer.exe",
+      "installerSHA256": "d68c74863f5dcb1b806d2b01f2941a5bea5377268b626aae8edceaeb6abe2287",
+      "installerState": {
+        "schemaVersion": 2,
+        "edition": "cpu",
+        "payloadIds": [
+          "plugin",
+          "runtime",
+          "effect",
+          "locale",
+          "model",
+          "install-doc",
+          "troubleshooting-doc",
+          "license",
+          "readme",
+          "security",
+          "notices",
+          "onnxruntime-license",
+          "onnxruntime-notices"
+        ]
+      }
+    },
+    {
+      "version": "0.3.0",
+      "release": "https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases/tag/v0.3.0",
+      "zipAsset": "obs-auto-framing-v0.3.0-windows-x64-directml.zip",
+      "zipSHA256": "5205d74774ce46aae3be77402672024ef98fdf48495b5887066d995666eab0bd",
+      "installerAsset": "obs-auto-framing-v0.3.0-windows-x64-directml-installer.exe",
+      "installerSHA256": "f7c29922fb56a3d437332cf9d12a41a422690fe02bdb009a88ffcebbf88a7765",
+      "installerState": {
+        "schemaVersion": 2,
+        "edition": "directml",
+        "payloadIds": [
+          "plugin",
+          "runtime",
+          "effect",
+          "locale",
+          "model",
+          "install-doc",
+          "troubleshooting-doc",
+          "license",
+          "readme",
+          "security",
+          "notices",
+          "onnxruntime-license",
+          "onnxruntime-notices",
+          "directml-runtime",
+          "onnxruntime-providers-shared",
+          "directml-license",
+          "directml-license-code",
+          "directml-notices"
+        ]
+      }
     }
   ],
   "payload": [
@@ -61,6 +120,16 @@
         {
           "version": "0.2.0",
           "sha256": "959cafa1b2f8a819b3196040bf469cd6fdcb0385ff782823b3fa0073f0cdb4a0"
+        },
+        {
+          "version": "0.3.0",
+          "edition": "cpu",
+          "sha256": "acd4feebd4e4b1d0b7f0f045abf0cd3c3bd9385433f923be5276d679dbad1c6f"
+        },
+        {
+          "version": "0.3.0",
+          "edition": "directml",
+          "sha256": "ff5c217898a5e3fae65cd7c47bc0432693c27478b3b4937511d9ac408e8ed263"
         }
       ]
     },
@@ -83,6 +152,16 @@
         {
           "version": "0.2.0",
           "sha256": "c707fd4b555781b0d7ac6f6d64f2e94227793f9d21283664638c21817fe5597d"
+        },
+        {
+          "version": "0.3.0",
+          "edition": "cpu",
+          "sha256": "b95efb2113b603bbbf3f191061c5516a871ed546893c820e4f3b7b6c358dbf2a"
+        },
+        {
+          "version": "0.3.0",
+          "edition": "directml",
+          "sha256": "e7eedec6a6f26dc39dc948276a75ef6d2bee3fff944d874ceed0bbd3b97bff40"
         }
       ]
     },
@@ -104,6 +183,10 @@
         },
         {
           "version": "0.2.0",
+          "sha256": "88d393a6030e61341d2dfe3d5354884aacc95582b0f2ed35964f2bdc50b7665c"
+        },
+        {
+          "version": "0.3.0",
           "sha256": "88d393a6030e61341d2dfe3d5354884aacc95582b0f2ed35964f2bdc50b7665c"
         }
       ]
@@ -127,6 +210,10 @@
         {
           "version": "0.2.0",
           "sha256": "48730d3ee539ecf2bf025c528012a18f767675c6d6ea328f4bcaccc01afad249"
+        },
+        {
+          "version": "0.3.0",
+          "sha256": "78feacaa73faaf8ae4b482fecc5c56544c760bd43ef6dbaa4d065313f977e007"
         }
       ]
     },
@@ -149,6 +236,10 @@
         {
           "version": "0.2.0",
           "sha256": "427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7"
+        },
+        {
+          "version": "0.3.0",
+          "sha256": "427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7"
         }
       ]
     },
@@ -167,6 +258,10 @@
         {
           "version": "0.2.0",
           "sha256": "f600f9ab0a102a0de563c37d9335a94b2e09343ac087a0e3e25089075742324c"
+        },
+        {
+          "version": "0.3.0",
+          "sha256": "167c7deb04856405f49d31f1ee56c775d4d67a724b6d86b7022afdf75eeb5247"
         }
       ]
     },
@@ -185,6 +280,10 @@
         {
           "version": "0.2.0",
           "sha256": "e6b54a967cc876aba05ab96bb8e8eaa7616f2fde09709cea1eba5f0de631a1ec"
+        },
+        {
+          "version": "0.3.0",
+          "sha256": "def9c3260399d17a56189012e60236313a20db1bcbd82c5cd25ecf2040caef8e"
         }
       ]
     },
@@ -203,6 +302,10 @@
         {
           "version": "0.2.0",
           "sha256": "8de210aebcbc549220dbe70e5acbeeb6f5103629fc92bfad4d8bcad5af99bb12"
+        },
+        {
+          "version": "0.3.0",
+          "sha256": "c730a159bb85accf5d530edc6bffa8376d416c8003bd1af29f77f54d2d5530fd"
         }
       ]
     },
@@ -221,6 +324,10 @@
         {
           "version": "0.2.0",
           "sha256": "aba9804467f0f56977132761af2bb5494abb177a6e9314a8f428f33df4db529a"
+        },
+        {
+          "version": "0.3.0",
+          "sha256": "0a0f39d1206992b87d0be863a6a422881678f87a1ab645d24ff6091e251ed52a"
         }
       ]
     },
@@ -239,6 +346,10 @@
         {
           "version": "0.2.0",
           "sha256": "482294b28f9138578cde8db9b2b41fa3a45dc0b2193e8241a5f38a2e1118ddfc"
+        },
+        {
+          "version": "0.3.0",
+          "sha256": "4d402f79cc9f87e8dd6be87682dc87549931bb1d3eacf5e3472eca6c50da9493"
         }
       ]
     },
@@ -257,6 +368,10 @@
         {
           "version": "0.2.0",
           "sha256": "db1ab6dd0c7925a95af2bb87b32f1d43aec640589511b844abfc3a5ef95ac8ba"
+        },
+        {
+          "version": "0.3.0",
+          "sha256": "4aa88343bb9007810aaee85bcfd0415a00ad99ca7832b813a80c44ea27e1e0cc"
         }
       ]
     },
@@ -271,7 +386,12 @@
       "shared": false,
       "recognizedManualUpgrade": true,
       "removeOnUninstall": true,
-      "releaseHashes": []
+      "releaseHashes": [
+        {
+          "version": "0.3.0",
+          "sha256": "c250d6278f0b47a6439fb7592b08b58a55eb9f535aa49a1db63211c3f982b674"
+        }
+      ]
     },
     {
       "id": "onnxruntime-notices",
@@ -284,7 +404,12 @@
       "shared": false,
       "recognizedManualUpgrade": true,
       "removeOnUninstall": true,
-      "releaseHashes": []
+      "releaseHashes": [
+        {
+          "version": "0.3.0",
+          "sha256": "fb0af774b4d7cffc5b9d046f2aaeade2f37df2f80abf8033c95dfffcc77a8866"
+        }
+      ]
     },
     {
       "id": "directml-runtime",
@@ -296,7 +421,12 @@
       "shared": true,
       "recognizedManualUpgrade": true,
       "removeOnUninstall": true,
-      "releaseHashes": []
+      "releaseHashes": [
+        {
+          "version": "0.3.0",
+          "sha256": "9c9e6d822561c6c41b90e6994b3e8857cf1d66dbfb1e0c4c799c7c89b4e92da1"
+        }
+      ]
     },
     {
       "id": "onnxruntime-providers-shared",
@@ -308,7 +438,12 @@
       "shared": true,
       "recognizedManualUpgrade": true,
       "removeOnUninstall": true,
-      "releaseHashes": []
+      "releaseHashes": [
+        {
+          "version": "0.3.0",
+          "sha256": "f2540b89707b47895c2a732bfd04e34a695c580d22301ef44c0f01f09b001673"
+        }
+      ]
     },
     {
       "id": "directml-license",
@@ -320,7 +455,12 @@
       "shared": false,
       "recognizedManualUpgrade": true,
       "removeOnUninstall": true,
-      "releaseHashes": []
+      "releaseHashes": [
+        {
+          "version": "0.3.0",
+          "sha256": "a05138e3a085ff60a44881eedfa58dccb03ecc1d7b1f6ae888418e8c2fec4b8d"
+        }
+      ]
     },
     {
       "id": "directml-license-code",
@@ -332,7 +472,12 @@
       "shared": false,
       "recognizedManualUpgrade": true,
       "removeOnUninstall": true,
-      "releaseHashes": []
+      "releaseHashes": [
+        {
+          "version": "0.3.0",
+          "sha256": "903df5512f7d02609fed0c780a9b704f5a3eeb6e4d84ebe42a29845c81899a3c"
+        }
+      ]
     },
     {
       "id": "directml-notices",
@@ -344,7 +489,12 @@
       "shared": false,
       "recognizedManualUpgrade": true,
       "removeOnUninstall": true,
-      "releaseHashes": []
+      "releaseHashes": [
+        {
+          "version": "0.3.0",
+          "sha256": "2c95795c13ff48a58b6ed916f37901c23d964b5d9d601af422f17ad2172e7950"
+        }
+      ]
     }
   ]
 }

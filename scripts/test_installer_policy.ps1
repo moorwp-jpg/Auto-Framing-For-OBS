@@ -53,25 +53,49 @@ function Copy-Manifest($Manifest) {
 $expectedReleaseHashes = @"
 plugin 0.1.1 5a33fa827465a666559a5e01d58d7d885a964f069ef104a7bfbec5e468d30d51
 plugin 0.2.0 959cafa1b2f8a819b3196040bf469cd6fdcb0385ff782823b3fa0073f0cdb4a0
+plugin 0.3.0 cpu acd4feebd4e4b1d0b7f0f045abf0cd3c3bd9385433f923be5276d679dbad1c6f
+plugin 0.3.0 directml ff5c217898a5e3fae65cd7c47bc0432693c27478b3b4937511d9ac408e8ed263
 runtime 0.1.1 c707fd4b555781b0d7ac6f6d64f2e94227793f9d21283664638c21817fe5597d
 runtime 0.2.0 c707fd4b555781b0d7ac6f6d64f2e94227793f9d21283664638c21817fe5597d
+runtime 0.3.0 cpu b95efb2113b603bbbf3f191061c5516a871ed546893c820e4f3b7b6c358dbf2a
+runtime 0.3.0 directml e7eedec6a6f26dc39dc948276a75ef6d2bee3fff944d874ceed0bbd3b97bff40
 effect 0.1.1 91db6e6c7776cba0a8322f09d3d7798669c27e3f9116a055c95fee9f4e6ec3ff
 effect 0.2.0 88d393a6030e61341d2dfe3d5354884aacc95582b0f2ed35964f2bdc50b7665c
+effect 0.3.0 88d393a6030e61341d2dfe3d5354884aacc95582b0f2ed35964f2bdc50b7665c
 locale 0.1.1 cda8431ceebb74da1e854522226c5854ace7d400fe1baef2113583b5b4279a70
 locale 0.2.0 48730d3ee539ecf2bf025c528012a18f767675c6d6ea328f4bcaccc01afad249
+locale 0.3.0 78feacaa73faaf8ae4b482fecc5c56544c760bd43ef6dbaa4d065313f977e007
 model 0.1.1 427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7
 model 0.2.0 427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7
+model 0.3.0 427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7
 install-doc 0.2.0 f600f9ab0a102a0de563c37d9335a94b2e09343ac087a0e3e25089075742324c
+install-doc 0.3.0 167c7deb04856405f49d31f1ee56c775d4d67a724b6d86b7022afdf75eeb5247
 troubleshooting-doc 0.2.0 e6b54a967cc876aba05ab96bb8e8eaa7616f2fde09709cea1eba5f0de631a1ec
+troubleshooting-doc 0.3.0 def9c3260399d17a56189012e60236313a20db1bcbd82c5cd25ecf2040caef8e
 license 0.2.0 8de210aebcbc549220dbe70e5acbeeb6f5103629fc92bfad4d8bcad5af99bb12
+license 0.3.0 c730a159bb85accf5d530edc6bffa8376d416c8003bd1af29f77f54d2d5530fd
 readme 0.2.0 aba9804467f0f56977132761af2bb5494abb177a6e9314a8f428f33df4db529a
+readme 0.3.0 0a0f39d1206992b87d0be863a6a422881678f87a1ab645d24ff6091e251ed52a
 security 0.2.0 482294b28f9138578cde8db9b2b41fa3a45dc0b2193e8241a5f38a2e1118ddfc
+security 0.3.0 4d402f79cc9f87e8dd6be87682dc87549931bb1d3eacf5e3472eca6c50da9493
 notices 0.2.0 db1ab6dd0c7925a95af2bb87b32f1d43aec640589511b844abfc3a5ef95ac8ba
+notices 0.3.0 4aa88343bb9007810aaee85bcfd0415a00ad99ca7832b813a80c44ea27e1e0cc
+onnxruntime-license 0.3.0 c250d6278f0b47a6439fb7592b08b58a55eb9f535aa49a1db63211c3f982b674
+onnxruntime-notices 0.3.0 fb0af774b4d7cffc5b9d046f2aaeade2f37df2f80abf8033c95dfffcc77a8866
+directml-runtime 0.3.0 9c9e6d822561c6c41b90e6994b3e8857cf1d66dbfb1e0c4c799c7c89b4e92da1
+onnxruntime-providers-shared 0.3.0 f2540b89707b47895c2a732bfd04e34a695c580d22301ef44c0f01f09b001673
+directml-license 0.3.0 a05138e3a085ff60a44881eedfa58dccb03ecc1d7b1f6ae888418e8c2fec4b8d
+directml-license-code 0.3.0 903df5512f7d02609fed0c780a9b704f5a3eeb6e4d84ebe42a29845c81899a3c
+directml-notices 0.3.0 2c95795c13ff48a58b6ed916f37901c23d964b5d9d601af422f17ad2172e7950
 "@
 $expectedAssets = @"
 obs-auto-framing-v0.1.1-windows-x64.zip 8cff523c196b48c38b77847e9e9721e926eeea94b4956b95eedacab73dc38f19
 obs-auto-framing-v0.2.0-windows-x64.zip 4e8ffca2d0d0434cc1a59a78ed4d02f9b49342e257c22579a1350a7be671c5ce
 obs-auto-framing-v0.2.0-windows-x64-installer.exe 1ce0d9ba0f4454466da69331f76755201ad4789e23a46b434930df4bf8d66fbc
+obs-auto-framing-v0.3.0-windows-x64.zip af6b70c92ed1d9c747e62d873f695fd145831d292139065218f347dfeba1d9e1
+obs-auto-framing-v0.3.0-windows-x64-installer.exe d68c74863f5dcb1b806d2b01f2941a5bea5377268b626aae8edceaeb6abe2287
+obs-auto-framing-v0.3.0-windows-x64-directml.zip 5205d74774ce46aae3be77402672024ef98fdf48495b5887066d995666eab0bd
+obs-auto-framing-v0.3.0-windows-x64-directml-installer.exe f7c29922fb56a3d437332cf9d12a41a422690fe02bdb009a88ffcebbf88a7765
 "@
 
 try {
@@ -86,7 +110,9 @@ try {
     Assert-Equal $descriptor.cpu.Count 13 "CPU count"
     Assert-Equal $descriptor.directml.Count 18 "DirectML count"
     $actualReleaseHashes = @(foreach ($item in $descriptor.directml) {
-        foreach ($hash in $item.releaseHashes) { "$($item.id) $($hash.version) $($hash.sha256)" }
+        foreach ($hash in $item.releaseHashes) {
+            (@($item.id, $hash.version, $hash.edition, $hash.sha256) | Where-Object { $_ }) -join " "
+        }
     })
     Assert-Equal ($actualReleaseHashes -join "|") (($expectedReleaseHashes -split '\r?\n') -join "|") "Pinned manual layout hashes"
     $pins = Get-PreviousInstallerAssets
@@ -99,7 +125,12 @@ try {
         @{ Name = "duplicate ID"; Change = { param($m) $m.payload[1].id = $m.payload[0].id }; Message = "IDs must be nonempty and unique" }
         @{ Name = "duplicate path"; Change = { param($m) $m.payload[1].relativePath = $m.payload[0].relativePath }; Message = "paths must be unique" }
         @{ Name = "bad hash"; Change = { param($m) $m.payload[0].releaseHashes[0].sha256 = "no" }; Message = "Invalid recognized manual-upgrade hash" }
-        @{ Name = "missing v0.2.0 state hash"; Change = { param($m) $m.payload[0].releaseHashes = @($m.payload[0].releaseHashes[0]) }; Message = "Missing v0.2.0 installer-state hash" }
+        @{ Name = "missing v0.2.0 state hash"; Change = { param($m) $m.payload[0].releaseHashes = @($m.payload[0].releaseHashes[0]) }; Message = "Missing v0.2.0 cpu installer-state hash" }
+        @{ Name = "missing v0.3.0 edition hash"; Change = { param($m) $m.payload[1].releaseHashes = @($m.payload[1].releaseHashes[0..2]) }; Message = "Missing v0.3.0 directml installer-state hash" }
+        @{ Name = "v0.3.0 hash for all editions and one edition"; Change = { param($m) $m.payload[0].releaseHashes[2].Remove("edition") }; Message = "Invalid recognized manual-upgrade hash" }
+        @{ Name = "v0.3.0 hash for an edition without the file"; Change = { param($m) $m.payload[13].releaseHashes[0].edition = "cpu" }; Message = "Invalid recognized manual-upgrade hash" }
+        @{ Name = "swapped v0.3.0 releases"; Change = { param($m) $m.previousReleases = @($m.previousReleases[0, 1, 3, 2]) }; Message = "Invalid public ZIP pin for v0.3.0" }
+        @{ Name = "missing v0.3.0 release"; Change = { param($m) $m.previousReleases = @($m.previousReleases[0..2]) }; Message = "Expected 4 previous release packages" }
     )
     $documentPath = Get-InstallerPolicyPath
     $badPolicyPath = Join-Path $fixtureRoot "policy.json"
@@ -143,11 +174,29 @@ try {
     Write-Host "Accepted both exact staging layouts."
 
     $states = @(Get-InstallerKnownStates -CpuPolicy $policies.cpu -DirectMLPolicy $policies.directml)
-    $legacy, $cpu, $dml = $states
-    Assert-Equal $legacy.Records.Count 11 "v0.2.0 state count"
-    foreach ($record in $legacy.Records) {
-        $pin = @($descriptor.cpu | Where-Object id -CEQ $record.Id)[0].releaseHashes | Where-Object version -CEQ "0.2.0"
-        Assert-Equal $record.InstalledHash $pin.sha256 "v0.2.0 state hash"
+    $legacy, $cpu, $dml, $priorCpu, $priorDml = $states
+    Assert-Equal (($states | ForEach-Object { "$($_.Version)$($_.Edition)=$($_.Records.Count),$($_.Current)" }) -join " ") `
+        "0.2.0=11,False 0.3.1cpu=13,True 0.3.1directml=18,True 0.3.0cpu=13,False 0.3.0directml=18,False" "Known states"
+    foreach ($case in @(
+        @{ State = $legacy; Edition = "cpu" }, @{ State = $priorCpu; Edition = "cpu" }, @{ State = $priorDml; Edition = "directml" }
+    )) {
+        $version = $case.State.Version
+        foreach ($record in $case.State.Records) {
+            $pin = @($descriptor.directml | Where-Object id -CEQ $record.Id)[0].releaseHashes | Where-Object {
+                $_.version -ceq $version -and $_.edition -cin @($null, $case.Edition)
+            }
+            Assert-Equal $record.InstalledHash $pin.sha256 "v$version $($case.Edition) state hash"
+        }
+    }
+    # A manual ZIP upgrade recognizes the v0.3.0 plugin and runtime of the same edition only.
+    foreach ($id in "plugin", "runtime") {
+        $cpuHash = @($priorCpu.Records | Where-Object Id -CEQ $id)[0].InstalledHash
+        $dmlHash = @($priorDml.Records | Where-Object Id -CEQ $id)[0].InstalledHash
+        foreach ($case in @(@{ Policy = $policies.cpu; Own = $cpuHash; Other = $dmlHash }, @{ Policy = $policies.directml; Own = $dmlHash; Other = $cpuHash })) {
+            $known = @($case.Policy | Where-Object Id -CEQ $id)[0].PreviousHashes
+            Assert-Equal ($case.Own -cin $known) $true "v0.3.0 $id of the same edition is recognized"
+            Assert-Equal ($case.Other -cin $known) $false "v0.3.0 $id of the other edition is not recognized"
+        }
     }
     foreach ($state in $cpu, $dml) {
         foreach ($record in $state.Records) {
@@ -166,7 +215,7 @@ try {
         Assert-Equal (Test-InstallerOwnershipManifest -Manifest $manifest -States $states -ObsRoot $root).Valid $true "Valid state"
         $manifests[$state.Version + $state.Edition] = $manifest
     }
-    $validCpu = $manifests["0.3.0cpu"]
+    $validCpu = $manifests["0.3.1cpu"]
     $validLegacy = $manifests["0.2.0"]
     $stateReason = "SchemaVersion, InstalledVersion or Edition does not match a supported installation"
     $badManifests = @(
@@ -215,21 +264,28 @@ try {
     Assert-Equal $orphans[1].Action "PreserveModified" "Modified orphan preserved"
 
     foreach ($state in $cpu, $dml) {
-        $legacyRoot = New-ObsFixture "legacy to $($state.Edition)"
-        $legacyFixture = @($legacy.Records | ForEach-Object {
-            $source = Join-Path $legacyRoot $_.RelativePath
-            Write-FixtureFile $source "previous installed $($_.Id)"
-            $copy = $_.PSObject.Copy()
-            $copy.InstalledHash = (Get-FileHash -LiteralPath $source).Hash.ToLowerInvariant()
-            $copy
-        })
-        $legacyState = $legacy.PSObject.Copy()
-        $legacyState.Records = $legacyFixture
-        $owners = @($legacyFixture | ForEach-Object { @{ CreatedByInstaller = $true; ExistedBefore = $false; OriginalSHA256 = "" } })
-        $oldManifest = New-InstallerOwnershipManifest -ObsRoot $legacyRoot -State $legacyState -Plan $owners
-        $plan = @(Get-InstallerPreflightPlan -ObsRoot $legacyRoot -States @($legacyState, $cpu, $dml) -Policy $state.Records -ExistingManifest $oldManifest)
-        Assert-Equal @($plan | Where-Object Action -CEQ "CarryPriorInstallerOwnership").Count 11 "Legacy payload carried"
-        Assert-Equal @($plan | Where-Object Action -CEQ "InstallNew").Count ($state.Records.Count - 11) "Legacy installer gains selected files"
+        foreach ($prior in $legacy, $priorCpu, $priorDml) {
+            $upgrade = "v$($prior.Version) $($prior.Edition) to $($state.Edition)"
+            $priorRoot = New-ObsFixture "installed $upgrade"
+            $priorFixture = @($prior.Records | ForEach-Object {
+                $source = Join-Path $priorRoot $_.RelativePath
+                Write-FixtureFile $source "previous installed $($_.Id)"
+                $copy = $_.PSObject.Copy()
+                $copy.InstalledHash = (Get-FileHash -LiteralPath $source).Hash.ToLowerInvariant()
+                $copy
+            })
+            $priorState = $prior.PSObject.Copy()
+            $priorState.Records = $priorFixture
+            $priorStates = @($priorState, $cpu, $dml)
+            $owners = @($priorFixture | ForEach-Object { @{ CreatedByInstaller = $true; ExistedBefore = $false; OriginalSHA256 = "" } })
+            $oldManifest = New-InstallerOwnershipManifest -ObsRoot $priorRoot -State $priorState -Plan $owners
+            $plan = @(Get-InstallerPreflightPlan -ObsRoot $priorRoot -States $priorStates -Policy $state.Records -ExistingManifest $oldManifest)
+            $carried = [Math]::Min($prior.Records.Count, $state.Records.Count)
+            Assert-Equal @($plan | Where-Object Action -CEQ "CarryPriorInstallerOwnership").Count $carried "Carried payload, $upgrade"
+            Assert-Equal @($plan | Where-Object Action -CEQ "InstallNew").Count ($state.Records.Count - $carried) "New payload, $upgrade"
+            $orphans = @(Get-InstallerOrphanPlan -ObsRoot $priorRoot -Policy $state.Records -States $priorStates -Manifest $oldManifest)
+            Assert-Equal @($orphans | Where-Object Action -CEQ "RemoveOwned").Count ($prior.Records.Count - $carried) "Removed payload, $upgrade"
+        }
         foreach ($version in "0.1.1", "0.2.0") {
             $manualRoot = New-ObsFixture "manual $version to $($state.Edition)"
             $publishedItems = @($descriptor.cpu | Where-Object { $version -cin $_.releaseHashes.version })
@@ -273,7 +329,9 @@ try {
         $plan = @(Get-InstallerUninstallPlan -ObsRoot $uninstallRoot -States $states -Manifest $manifest)
         Assert-Equal ($plan[0..3].Action -join ",") "RemoveOwned,PreservePreExisting,PreserveModified,Absent" "Uninstall outcomes"
     }
-    Assert-Equal (Get-InstallerUninstallPlan -ObsRoot $root -States $states -Manifest $validLegacy).Action "PreserveInvalidManifest" "New uninstaller preserves a legacy manifest"
+    foreach ($prior in "0.2.0", "0.3.0cpu", "0.3.0directml") {
+        Assert-Equal (Get-InstallerUninstallPlan -ObsRoot $root -States $states -Manifest $manifests[$prior]).Action "PreserveInvalidManifest" "New uninstaller preserves a $prior manifest"
+    }
 
     foreach ($name in $pins.Keys) {
         Assert-PreviousInstallerAssetIdentity -Name $name -SHA256 $pins[$name] -Pins $pins
@@ -372,6 +430,9 @@ try {
         if ($installerScriptText -cnotmatch [regex]::Escape($directive)) {
             throw "Installer script is missing required security directive: $directive"
         }
+    }
+    if ($installerScriptText -cnotmatch 'LastState := 2;\s+if AllowPriorVersion then\s+LastState := CompiledStateCount - 1;') {
+        throw "Installer script must accept earlier versions for upgrades only."
     }
     foreach ($requiredText in @(
         "ObsRootLocationIsLocal", "WindowsGetDriveType", "UNC paths and mapped network drives"

@@ -295,6 +295,7 @@ function Invoke-MatrixStep($Step, $Scenario, [int]$Index, [Collections.IDictiona
     $preservedLogs = [Collections.Generic.List[object]]::new()
     $checkDirs = $false
     $legacy = $false
+    $published = $false
     $edition = $null
 
     try {
@@ -362,9 +363,11 @@ function Invoke-MatrixStep($Step, $Scenario, [int]$Index, [Collections.IDictiona
                     if ($uninstallers.Count -ne 1) { throw "$label requires exactly one uninstaller." }
                     $exe = $uninstallers[0].FullName
                     $legacy = $prior.Metadata.SchemaVersion -ceq "1"
-                    if ($legacy) {
+                    $published = $prior.Metadata.InstalledVersion -cne $spec.version
+                    if ($published) {
+                        # The earlier release's own uninstaller runs here, and it accepts its own record.
                         $validation = Test-InstallerOwnershipManifest -Manifest $prior -States $states -ObsRoot $root
-                        if (-not $validation.Valid) { throw "$label v0.2.0 manifest invalid: $($validation.Reason)" }
+                        if (-not $validation.Valid) { throw "$label published manifest invalid: $($validation.Reason)" }
                         $removals = @(foreach ($record in $validation.Records) {
                             $path = Resolve-InstallerTargetPath $root $record.RelativePath
                             [pscustomobject]@{ Action = Get-InstallerRemovalAction $record $path; Path = $path }
@@ -397,7 +400,8 @@ function Invoke-MatrixStep($Step, $Scenario, [int]$Index, [Collections.IDictiona
                     if (-not $Step.omitDir) { $args += ('/DIR="' + $root + '"') }
                     $edition = $action.Substring("install-".Length)
                     $exe = $executables[$edition]
-                    $state = $states | Where-Object { $_.Edition -ceq $edition -or ($edition -ceq "v0.2.0" -and $_.SchemaVersion -ceq "1") }
+                    $published = $edition.StartsWith("v", [StringComparison]::Ordinal)
+                    $state = $installerStates[$edition]
                     $planError = $null
                     try {
                         if ($invalid) { throw "Invalid OBS root." }
@@ -441,8 +445,8 @@ function Invoke-MatrixStep($Step, $Scenario, [int]$Index, [Collections.IDictiona
         }
         try { Assert-Map $after.payload $expected "$label payload" -IgnoreKeyCase }
         catch {
-            if ($edition -ceq "v0.2.0" -and $Scenario.id -in @("S11", "S12")) {
-                throw "DESIGN_ERROR: the published v0.2.0 installer did not produce the pinned payload. $($_.Exception.Message)"
+            if ($published -and $edition) {
+                throw "DESIGN_ERROR: the published $edition installer did not produce the pinned payload. $($_.Exception.Message)"
             }
             throw
         }
@@ -454,8 +458,8 @@ function Invoke-MatrixStep($Step, $Scenario, [int]$Index, [Collections.IDictiona
                 Assert-ManifestMatch (Read-OwnershipManifest $after.manifestText) $expectedManifest $label
             }
             catch {
-                if ($edition -ceq "v0.2.0" -and $Scenario.id -in @("S11", "S12")) {
-                    throw "DESIGN_ERROR: the published v0.2.0 installer did not produce the pinned schema-1 state. $($_.Exception.Message)"
+                if ($published -and $edition) {
+                    throw "DESIGN_ERROR: the published $edition installer did not produce the pinned state. $($_.Exception.Message)"
                 }
                 throw
             }
@@ -468,7 +472,7 @@ function Invoke-MatrixStep($Step, $Scenario, [int]$Index, [Collections.IDictiona
         }
         elseif ($edition -in @("cpu", "directml")) {
             $name = if ($edition -ceq "cpu") { "Auto Framing For OBS" } else { "Auto Framing For OBS (DirectML)" }
-            if ($after.uninstallDisplayName -cnotin @($name, "$name (Current user)") -or $after.displayVersion -cne "0.3.0" -or
+            if ($after.uninstallDisplayName -cnotin @($name, "$name (Current user)") -or $after.displayVersion -cne $spec.version -or
                 @($after.installerFiles | Where-Object { $_ -match '^unins\d{3}\.exe$' }).Count -ne 1) {
                 throw "$label installed the wrong display identity or did not register exactly one uninstaller."
             }
@@ -567,6 +571,36 @@ $matrix = @(
         New-Step "write-user-file"
         New-Step "uninstall" $true
     ) }
+    @{ id = "S15"; slug = "installer v0.3.0 cpu to cpu"; steps = @(
+        New-Step "install-v0.3.0-cpu" $true
+        New-Step "install-cpu" $true -OmitDir $true
+        New-Step "uninstall" $true
+    ) }
+    @{ id = "S16"; slug = "installer v0.3.0 cpu to directml"; steps = @(
+        New-Step "install-v0.3.0-cpu" $true
+        New-Step "install-directml" $true -OmitDir $true
+        New-Step "uninstall" $true
+    ) }
+    @{ id = "S17"; slug = "installer v0.3.0 directml to directml"; steps = @(
+        New-Step "install-v0.3.0-directml" $true
+        New-Step "install-directml" $true -OmitDir $true
+        New-Step "uninstall" $true
+    ) }
+    @{ id = "S18"; slug = "installer v0.3.0 directml to cpu"; steps = @(
+        New-Step "install-v0.3.0-directml" $true
+        New-Step "install-cpu" $true -OmitDir $true
+        New-Step "uninstall" $true
+    ) }
+    @{ id = "S19"; slug = "manual v0.3.0 cpu to cpu"; steps = @(
+        New-Step "seed-zip-v0.3.0-cpu"
+        New-Step "install-cpu" $true
+        New-Step "uninstall" $true
+    ) }
+    @{ id = "S20"; slug = "manual v0.3.0 directml to directml"; steps = @(
+        New-Step "seed-zip-v0.3.0-directml"
+        New-Step "install-directml" $true
+        New-Step "uninstall" $true
+    ) }
     @{ id = "R01"; slug = "unknown plugin"; steps = @(
         New-Step "write-unknown-plugin"
         New-Step "install-cpu" $false
@@ -604,6 +638,16 @@ $matrix = @(
         New-Step "uninstall" $true
     ) }
     @{ id = "R08"; slug = "invalid root"; steps = @(
+        New-Step "install-cpu" $false
+    ) }
+    @{ id = "R09"; slug = "modified v0.3.0 installation"; steps = @(
+        New-Step "install-v0.3.0-directml" $true
+        New-Step "modify-file" -Target "$pluginData\locale\en-US.ini"
+        New-Step "install-directml" $false -OmitDir $true
+        New-Step "uninstall" $true
+    ) }
+    @{ id = "R10"; slug = "manual v0.3.0 directml to cpu"; steps = @(
+        New-Step "seed-zip-v0.3.0-directml"
         New-Step "install-cpu" $false
     ) }
 )
@@ -662,12 +706,20 @@ try {
         $previousFiles[$name] = $path
     }
     $executables["v0.2.0"] = $previousFiles["obs-auto-framing-v0.2.0-windows-x64-installer.exe"]
+    $executables["v0.3.0-cpu"] = $previousFiles["obs-auto-framing-v0.3.0-windows-x64-installer.exe"]
+    $executables["v0.3.0-directml"] = $previousFiles["obs-auto-framing-v0.3.0-windows-x64-directml-installer.exe"]
     $seedArchives = @{
         "seed-zip-v0.1.1" = $previousFiles["obs-auto-framing-v0.1.1-windows-x64.zip"]
         "seed-zip-v0.2.0" = $previousFiles["obs-auto-framing-v0.2.0-windows-x64.zip"]
+        "seed-zip-v0.3.0-cpu" = $previousFiles["obs-auto-framing-v0.3.0-windows-x64.zip"]
+        "seed-zip-v0.3.0-directml" = $previousFiles["obs-auto-framing-v0.3.0-windows-x64-directml.zip"]
         "seed-zip-directml" = $packages.directml
     }
     $states = @(Get-InstallerKnownStates -CpuPolicy $policy.cpu -DirectMLPolicy $policy.directml)
+    $installerStates = @{
+        "v0.2.0" = $states[0]; "cpu" = $states[1]; "directml" = $states[2]
+        "v0.3.0-cpu" = $states[3]; "v0.3.0-directml" = $states[4]
+    }
 
     Assert-ObsStopped
     if (@(Get-UninstallRegistration).Count) { throw "The AppId uninstall entry appeared before the matrix." }
