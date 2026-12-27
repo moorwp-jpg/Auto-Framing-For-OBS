@@ -2,7 +2,7 @@
 
 Windows is the primary supported platform. Portable core development requires CMake 3.28 or newer, a C++17 compiler,
 PowerShell 7 and clang-format 22.x; it does not require OBS, ONNX Runtime, or model files. Building the plugin and the
-release packages is described in the [README](README.md#build).
+release packages is described in the [developer guide](docs/development.md#build).
 
 Run the canonical checks before opening a pull request:
 

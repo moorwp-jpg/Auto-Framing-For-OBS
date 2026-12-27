@@ -14,9 +14,10 @@ needs a DirectX 12 GPU. Install one edition per OBS folder.
 ## Windows installer (recommended)
 
 1. Close OBS Studio.
-2. Download the installer for your edition and its `.sha256` file from the project's GitHub Releases page.
-3. Check the checksum, for example with `Get-FileHash <installer>` in PowerShell, and compare it with the `.sha256`
-   file.
+2. Download the installer for your edition and its `.sha256` file from the [v0.3.1 Preview release](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases/tag/v0.3.1).
+3. In PowerShell, run `Get-FileHash -Algorithm SHA256 -LiteralPath .\obs-auto-framing-v0.3.1-windows-x64-installer.exe`
+   from the download folder. Use the matching filename for DirectML. Compare the full hash with the one in the
+   corresponding `.sha256` file. Run the installer only if they match.
 4. Run the installer. Administrator permission is required when OBS is under Program Files.
 5. Select the OBS folder that contains `bin\64bit\obs64.exe`.
 6. Start OBS, select a video source, open **Filters**, and add the **Auto Framing** video filter.
@@ -42,9 +43,11 @@ checksum and that the file came from the project's GitHub Release before you con
 ## Portable or manual ZIP
 
 1. Close OBS Studio.
-2. Find the OBS folder that contains `bin\64bit\obs64.exe`.
-3. Extract the ZIP for your edition into that folder.
-4. Start OBS and add the **Auto Framing** video filter.
+2. Download the ZIP and its matching `.sha256` file from the [v0.3.1 Preview release](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases/tag/v0.3.1).
+3. Check the ZIP with `Get-FileHash -Algorithm SHA256` as above and compare the full hash with the checksum file.
+4. Find the OBS folder that contains `bin\64bit\obs64.exe`.
+5. Extract the verified ZIP for your edition into that folder.
+6. Start OBS and add the **Auto Framing** video filter.
 
 Both ZIPs install these files:
 
@@ -125,7 +128,7 @@ other OBS plugin uses them.
 ## Default model policy
 
 Every package contains only `yolox_tiny.onnx`. YOLOX-Nano, YOLOX-S and compatible custom YOLOX models remain
-optional; see the [README](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/README.md#build).
+optional; see [model download options](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/development.md#build).
 
 To use YOLOX-Nano or YOLOX-S with an installed or extracted copy, run
 `pwsh -NoProfile -File .\scripts\download_yolox_model.ps1 -Model nano` (or `-Model s`) in a checkout of this
