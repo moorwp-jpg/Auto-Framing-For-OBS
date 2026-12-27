@@ -396,7 +396,7 @@ Remove private details before sharing a log; see [SUPPORT.md](https://github.com
   another plugin may share. Use a separate OBS folder or review compatibility before a manual installation.
 - If an expected plugin file is unknown or locally modified, setup names its relative path and stops before writing
   any file. It does not back up or overwrite unknown files. Files from the other edition's v0.3.0 or v0.3.1 ZIP count
-  as unknown; see [Upgrades](install.md#upgrades).
+  as unknown; see [Upgrades](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/install.md#upgrades).
 - If setup reports that the version or edition does not match a supported installation, the installed version may be
   newer. Uninstall it before you install an older one.
 - Repair reuses the previously selected OBS folder. If that folder moved or no longer contains
@@ -407,7 +407,7 @@ The uninstaller works only from the payload list compiled into it: 13 files for 
 DirectML edition. It logs and keeps files whose hash changed after installation and files that existed before
 installation, including a shared runtime that was already there. If the installation record is invalid, it keeps
 every payload file instead of attempting a partial cleanup. Manual ZIP installs must be removed by hand; see
-[Uninstall](install.md#uninstall).
+[Uninstall](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/install.md#uninstall).
 
 Installer builds require Inno Setup 6.7.3 or newer. RedirectionGuard is enabled as defense-in-depth; a
 RedirectionGuard refusal may include Windows error 448 in the setup log.

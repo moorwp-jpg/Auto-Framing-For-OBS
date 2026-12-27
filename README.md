@@ -1,311 +1,105 @@
 # Auto Framing For OBS
 
-[![CI](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/actions/workflows/ci.yml/badge.svg)](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/actions/workflows/ci.yml)     [![Downloads](https://img.shields.io/github/downloads/moorwp-jpg/Auto-Framing-For-OBS/total)](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases)     [![Release](https://img.shields.io/github/v/release/moorwp-jpg/Auto-Framing-For-OBS?include_prereleases)](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases)     [![Stars](https://img.shields.io/github/stars/moorwp-jpg/Auto-Framing-For-OBS)](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/stargazers)
+[![GitHub Actions CI status](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/actions/workflows/ci.yml/badge.svg)](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/actions/workflows/ci.yml)
 
+**Auto Framing For OBS** is an OBS Studio video filter that keeps you in the shot as you move. It automatically
+tracks people in your camera feed and smoothly pans and zooms a virtual camera within the video. You can walk to
+a whiteboard while the shot follows you, switch to group framing for a guest or hold a wide shot with a hotkey.
 
+**[Download v0.3.1 Preview](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases/tag/v0.3.1)** · [Project website](https://moorwp-jpg.github.io/Auto-Framing-For-OBS/) · [Installation guide](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/install.md) · [Documentation](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/tree/main/docs)
 
-Auto Framing For OBS is a native OBS Studio video filter for Windows that crops and pans a camera or video source to
-keep a presenter or a group framed. It finds people with a YOLOX person detector running in ONNX Runtime, follows
-them with a ByteTrack-style tracker and moves a virtual camera smoothly across the source. Detection runs on a worker
-thread, never in the OBS render path.
+[Troubleshooting](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/troubleshooting.md) · [How to report a bug](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/SUPPORT.md) · [Report an issue](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/issues/new/choose)
 
-## Status
+**Windows x64 only.** This preview was tested with **OBS Studio 32.2.2 on Windows 11** and built against the
+OBS Studio 32.1.2 development files.
 
-Version 0.3.1 is a preview release for Windows x64. It is built against the OBS Studio 32.1.2 development files and
-was tested with OBS Studio 32.2.2 on Windows 11. To report a bug, follow [SUPPORT.md](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/SUPPORT.md).
+## Choose an edition
 
-The filter offers:
+Start with **CPU**. Both editions include the same filter and YOLOX-Tiny person detector. New filters use CPU
+processing in both. Choose an installer for guided setup or a ZIP for a [manual or portable installation](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/install.md#portable-or-manual-zip).
 
-- an **Auto Framing** on/off switch that passes the source through unchanged when off;
-- user presets (Presenter Smooth by default), Presenter or Group tracking, framing presets, Tracking Speed, and a
-  Minimum Zoom and Max Zoom range;
-- a **Processing** choice: CPU, or GPU (experimental) in the DirectML package;
-- YOLOX-Tiny as the bundled model, with optional YOLOX-Nano, YOLOX-S or a compatible custom YOLOX ONNX model;
-- ByteTrack with low-confidence recovery and prediction between detector results, or the simpler IoU tracker;
-- Subject Lock (Off, Lock Current Person or Manual);
-- framing controls with buttons and hotkeys: pause and resume, wide shot and back to presenter;
-- a **Framing** line and **Runtime Statistics** in the filter dialog, and a read-only
-  [runtime status request](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/obs_websocket_api.md) for external tools over obs-websocket.
+- **CPU (recommended)** uses the processor for person detection. Pick the installer ending in
+  `windows-x64-installer.exe`.
+- **DirectML** adds optional GPU acceleration for person detection. Pick the installer ending in
+  `directml-installer.exe` and select **GPU (experimental)** under **Processing** in the filter. It requires
+  a DirectX 12 GPU. The first start can take longer. If GPU processing fails to start or keeps failing after
+  one restart, the filter falls back to CPU. Switch back to CPU if OBS stutters.
 
-## Choose a package
+Install one edition per OBS folder. See [switching editions](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/install.md#switching-editions) for upgrade and ZIP instructions.
 
-Each release has two editions. Both contain the same filter and the YOLOX-Tiny model, and both start new filters on
-CPU processing.
+## Install and verify
 
-| Edition | Installer | Portable ZIP | Use it when |
-| --- | --- | --- | --- |
-| CPU (recommended) | `obs-auto-framing-v0.3.1-windows-x64-installer.exe` | `obs-auto-framing-v0.3.1-windows-x64.zip` | You want the standard package. |
-| DirectML | `obs-auto-framing-v0.3.1-windows-x64-directml-installer.exe` | `obs-auto-framing-v0.3.1-windows-x64-directml.zip` | You want to try GPU processing on a DirectX 12 GPU. |
+**The installers are unsigned.** Windows SmartScreen may warn you. Download only from the project's
+[GitHub releases](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases) and verify the SHA-256 checksum before running an installer or extracting a ZIP.
 
-Install one edition per OBS folder. Running the other edition's installer replaces the installed edition. Every asset
-has a `.sha256` file next to it.
+1. Close OBS Studio. Under **Assets** on the [preview release page](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases/tag/v0.3.1), download your installer and the
+   file with the same name ending in `.sha256`.
+2. Open PowerShell in your download folder. For the recommended CPU installer, run the command below.
+   Substitute the filename for a different download.
 
-## Quick install
+   ```powershell
+   Get-FileHash -Algorithm SHA256 -LiteralPath .\obs-auto-framing-v0.3.1-windows-x64-installer.exe
+   ```
 
-1. Close OBS Studio.
-2. Download the installer for your edition from the project's GitHub Releases page and check its SHA-256 checksum.
-3. Run the installer and select the OBS folder that contains `bin\64bit\obs64.exe`. Administrator permission is
-   needed when OBS is under Program Files.
-4. Start OBS, select a video source, open **Filters**, and add the **Auto Framing** video filter.
+3. Open the matching `.sha256` file in a text editor. Compare the entire hash with the `Hash` value in PowerShell.
+   If they differ, discard the download.
+4. Run the verified installer. Select the OBS folder containing `bin\64bit\obs64.exe`. Installation under
+   Program Files requires administrator permission.
+5. Start OBS. Right-click your camera or video source, open **Filters** and add **Auto Framing** under
+   **Effect Filters**. Place it above filters that crop or scale the source.
 
-The installers are not code-signed, so Windows SmartScreen may warn about them. Portable OBS folders, manual ZIP
-installs, upgrades, edition switching and uninstalling are covered in [docs/install.md](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/install.md).
+## Frame your shot
 
-## First settings
+- **Follow one person.** Start with **Presenter Smooth**, the default preset. It uses **Headroom** framing.
+  Try **Presenter Fast** for a tighter shot that follows you more quickly.
+- **Include a group.** Choose **Group** to keep several people in view. Try **Low CPU** if your computer is busy.
+- **Adjust the crop.** Choose a **Framing Preset** such as **Balanced**, **Tight** or **Full Body**. Use
+  **Tracking Speed** to adjust camera movement and **Minimum Zoom** and **Max Zoom** to limit the crop.
+- **Lock onto the presenter.** In Presenter mode, **Lock Current Person** locks onto the person already
+  framed once they move. For manual control, choose **Manual** and click **Lock Current Subject**.
+  Use **Unlock Subject** to release the lock. Set **Subject Lock Mode** to **Off** to track without a lock.
 
-New filters start with settings that suit most single-presenter scenes:
+### Manual framing and hotkeys
 
-- Auto Framing: on
-- Preset: `Presenter Smooth`
-- Processing: `CPU`
-- Detection Model: `Balanced - YOLOX-Tiny`
-- Tracking Algorithm: `ByteTrack`
-- Subject Lock Mode: `Lock Current Person`
+Detection and tracking continue while you hold a shot or show the full frame. Use the filter buttons or
+assign the corresponding hotkeys in **Settings → Hotkeys**.
 
-`Presenter Smooth` uses the `Headroom` framing preset. Try `Presenter Fast` for a tighter shot that follows faster,
-`Group` to keep several people in the shot, or `Low CPU` on a busy computer. Filters saved by earlier versions keep
-their own settings. See [troubleshooting](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/troubleshooting.md) when the framing or the detection is not what you
-expect.
+- **Pause framing** holds the current crop. **Resume framing** glides back to the presenter. In Hotkeys,
+  these actions are **Pause auto framing** and **Resume auto framing**.
+- **Return to wide shot** moves to the full frame. **Back to presenter** resumes following from that shot.
 
-## Framing controls
+Bind the same key to both actions in a pair to toggle between them. Give each filter a distinct name so you
+can find its hotkeys. Turn **Auto Framing** off to pass the source through unchanged.
 
-Use **Pause framing** to hold the current shot while detection and tracking continue. **Resume framing** glides from
-the held crop to the presenter. **Return to wide shot** moves to the full frame at the filter's Tracking Speed.
-**Back to presenter** glides from the current crop to the presenter.
+## Known limitations
 
-The filter dialog shows the current mode on its **Framing** line. In OBS **Settings → Hotkeys**, each Auto Framing
-filter has two pairs:
+- The filter does not support video rotated by OBS, including camera **Autorotation**. A 180° turn can
+  cause incorrect framing because the frame dimensions stay the same.
+- In **Lock Current Person**, someone standing still nearby for three seconds can take over the shot if
+  they appear at least 1.5 times as large as the presenter.
+- A person on a screen can hold the lock if they appear larger than about two thirds of the presenter's size.
+  Try **Manual** when someone stands close to the camera or a screen is in view.
+- After **Unlock Subject**, automatic locking waits until nobody is in view before it can lock again.
 
-| Pair | First action | Second action |
-| --- | --- | --- |
-| Pause / Resume | Pause auto framing | Resume auto framing |
-| Wide / Presenter | Return to wide shot | Back to presenter |
+Check the **Framing** line and **Runtime Statistics** in the filter dialog. See the
+[preview release notes](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/release_notes/v0.3.1.md#known-limitations) and [troubleshooting guide](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/troubleshooting.md) for details.
 
-Bind the same key to both actions in a pair to make it a toggle. OBS saves the bindings with the scene collection.
-Turning Auto Framing off clears the framing mode. Disabling the filter in OBS keeps the mode, and restarting OBS
-starts the filter in presenter tracking.
+## Help and feedback
 
-If a scene collection has more than one Auto Framing filter, give each a distinct name, such as
-"Auto Framing - Camera". OBS lists filter hotkeys under the filter's name, so filters with the same name show their
-hotkeys under one heading.
+If the filter helps you, **star this repository** and [share feedback or request a feature](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/issues).
+For a bug, include your OBS and Windows versions, edition, processing choice and sanitized runtime details.
+Follow the [support guide](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/SUPPORT.md) before sharing logs. Report security concerns privately using the
+[security policy](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/SECURITY.md).
 
-Place Auto Framing above filters that crop or scale the source. If the captured frames and the filter output differ in
-size for a second, presenter tracking moves to and holds the full frame. Video that OBS rotates, such as a Video
-Capture Device with **Autorotation** turning the picture, is not supported; see
-[Framing status](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/troubleshooting.md#framing-status).
+Load only trusted [optional models](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/install.md#default-model-policy). External tools can read filter status through the
+[obs-websocket API](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/obs_websocket_api.md). Keep obs-websocket authentication enabled.
 
-## GPU processing (DirectML edition)
+## Development
 
-The DirectML edition adds **GPU (experimental)** to the Processing list. It needs a DirectX 12 GPU. In the CPU
-edition the entry reads **GPU (not available in this package)** and cannot be selected.
-
-- The filter picks the GPU that OBS renders on. When OBS renders on an integrated GPU and the system also has a
-  discrete GPU, the filter uses the discrete GPU. The **Processing** line names the selected GPU.
-- Status reads **Starting** while the GPU session is created. A first start on a GPU can take much longer than later
-  starts, and closing OBS waits for a start that is still in progress.
-- If the GPU cannot start, or keeps failing after one restart, the filter continues on the CPU and the Processing line
-  gives the reason.
-- GPU processing lowers CPU load. It does not change how the framing behaves.
-
-## Runtime status for external tools
-
-External tools can read one filter's state through obs-websocket with the vendor request `get_runtime_status`. The
-request only reads state. See [docs/obs_websocket_api.md](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/obs_websocket_api.md).
-
-## Build
-
-Install Visual Studio 2026 or Build Tools for Visual Studio 2026 with the `Desktop development with C++` workload and
-a Windows 10/11 SDK, CMake 3.28 or newer, and PowerShell 7 (`pwsh`). The `windows-x64` preset uses the
-`Visual Studio 18 2026` generator.
-
-The download, packaging, installer and release scripts require PowerShell 7. Run them with `pwsh -NoProfile -File`
-as shown below; the project shell described next opens Windows PowerShell.
-
-To open a project shell with CMake on `PATH`, run:
-
-```powershell
-.\scripts\project_shell.cmd
-```
-
-This opens a clean child PowerShell with one canonical `Path` variable. It avoids the duplicate `PATH`/`Path`
-environment inherited by some terminal hosts, which otherwise makes MSBuild fail before compilation starts.
-`activate_project_env.ps1` detects the same condition and opens this clean shell automatically. For a single command
-without an interactive shell, use `start_clean_project_shell.ps1 -Command`, for example:
-
-```powershell
-.\scripts\start_clean_project_shell.ps1 -Command "cmake --preset windows-x64"
-```
-
-Build OBS Studio from source to get the `libobs` development files. Run these commands in the OBS source checkout,
-not in this plugin directory:
-
-```powershell
-git clone --recursive --branch 32.1.2 https://github.com/obsproject/obs-studio.git C:\src\obs-studio
-Set-Location C:\src\obs-studio
-# Use these commands with the OBS 32.1.2 Visual Studio 2022 / Windows SDK 10.0.22621.0 toolchain:
-cmake --preset windows-x64
-cmake --build --preset windows-x64 --config RelWithDebInfo
-```
-
-With Visual Studio 2026 and a newer Windows SDK, configure `libobs` directly instead; the OBS 32.1.2 preset is pinned
-to the older toolchain and SDK:
-
-```powershell
-Set-Location C:\src\obs-studio
-cmake -S . -B build_x64 -G "Visual Studio 18 2026" -A x64 -DENABLE_BROWSER=OFF
-cmake --build build_x64 --target libobs --config RelWithDebInfo
-```
-
-Return to this plugin directory, download the pinned ONNX Runtime and YOLOX-Tiny files, import the OBS development
-files and build:
-
-```powershell
-pwsh -NoProfile -File .\scripts\download_onnxruntime.ps1
-pwsh -NoProfile -File .\scripts\download_yolox_model.ps1
-.\scripts\import_obs_dev_files.ps1 -ObsRoot C:\src\obs-studio -ObsBuildRoot C:\src\obs-studio\build_x64
-.\scripts\build.ps1 -BuildConfig RelWithDebInfo
-```
-
-`scripts\build.ps1` runs CMake inside a clean child PowerShell with one canonical `Path` variable. To build, test
-and create the CPU ZIP in one clean environment, run:
-
-```powershell
-.\scripts\build.ps1 -BuildConfig RelWithDebInfo -RunTests -Package
-```
-
-`download_yolox_model.ps1` defaults to YOLOX-Tiny. Use `-Model nano`, `-Model tiny`, `-Model s`, or `-Model all` to
-add more models to `data\models`. The build fails early if ONNX Runtime, the YOLOX-Tiny model, or the OBS development
-files are missing. CMake copies `onnxruntime.dll` beside the plugin binary.
-
-The plugin loads models from its folder in the OBS data directory, where `install_to_obs.ps1` and the release
-packages put them. For a development build that also loads models straight from `data\models`, configure with
-`-DAUTO_FRAMING_DEVELOPMENT_MODEL_FALLBACK=ON`. Such a build stores that folder's path in the plugin, so release
-packaging rejects it.
-
-`import_obs_dev_files.ps1` needs both the OBS source tree and its Windows build directory. It copies the `libobs`
-headers to `third_party/obs/include/libobs`, the configuration headers (`obs-config.h` and the generated
-`obsconfig.h`), and `obs.lib` to `third_party/obs/lib/obs.lib`. A regular OBS Studio installation does not include
-the import library.
-
-### DirectML build
-
-The DirectML edition is built in its own build directory against the ONNX Runtime DirectML package. Stage that runtime
-outside `third_party/onnxruntime`, so the CPU runtime stays in place:
-
-```powershell
-pwsh -NoProfile -File .\scripts\download_onnxruntime_directml.ps1 -Destination out/ort-runtimes/1.24.4-dml
-```
-
-Then, in the project shell:
-
-```powershell
-cmake --preset windows-x64 -B build-dml -DONNXRUNTIME_ROOT=out/ort-runtimes/1.24.4-dml
-cmake --build build-dml --config RelWithDebInfo
-```
-
-CMake copies `DirectML.dll` and `onnxruntime_providers_shared.dll` beside the plugin when the runtime folder has
-them.
-
-`buildspec.json` holds the plugin name and version. CMake uses it for `PROJECT_VERSION`, and packaging uses it for
-release file names.
-
-## Release packaging
-
-Build the plugin, then create the CPU ZIP and, from the DirectML build, the DirectML ZIP:
-
-```powershell
-pwsh -NoProfile -File .\scripts\package_release.ps1
-pwsh -NoProfile -File .\scripts\package_release.ps1 -BuildDir build-dml -IncludeDirectML
-```
-
-The script uses `RelWithDebInfo` when available and falls back to `Release` when no build configuration is given. It
-checks the runtime files against their pins and against the build's ONNX Runtime folder, rejects unexpected files and
-build artifacts such as `.pdb` or `.exe` files and a plugin DLL that contains a local folder path, verifies the ZIP
-layout and writes a SHA-256 checksum next to the ZIP.
-YOLOX-Tiny is always included. `-IncludeNano` and `-IncludeSmall` add YOLOX-Nano or YOLOX-S for intentional
-non-default ZIPs, which the installers do not accept.
-
-With both ZIPs in `out\release`, build both installers with Inno Setup 6.7.3 or newer:
-
-```powershell
-pwsh -NoProfile -File .\scripts\build_installer.ps1
-```
-
-Release outputs:
-
-```text
-out\release\obs-auto-framing-v0.3.1-windows-x64-installer.exe
-out\release\obs-auto-framing-v0.3.1-windows-x64.zip
-out\release\obs-auto-framing-v0.3.1-windows-x64-directml-installer.exe
-out\release\obs-auto-framing-v0.3.1-windows-x64-directml.zip
-```
-
-Each has a `.sha256` file. Layouts and installer rules are in [docs/release_layout.md](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/release_layout.md), and
-the release steps are in [docs/release_checklist.md](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/release_checklist.md).
-
-## GitHub release
-
-Release files are generated artifacts. They stay out of Git and are attached to GitHub Releases by
-`scripts\publish_release.ps1`:
-
-```powershell
-pwsh -NoProfile -File .\scripts\publish_release.ps1
-```
-
-The default dry run checks the eight release assets, the release notes and GitHub CLI authentication, then prints the
-`gh release create` command with the exact `main` commit in `--target` and the public repository in `--repo`. Use
-`-NoAuthCheck` only for a dry run. A publishing run fetches `origin main --tags` and checks the remote `main` commit.
-After the release changes are merged, rebuild and test the exact artifacts from `main`, then create a draft
-prerelease for inspection:
-
-```powershell
-pwsh -NoProfile -File .\scripts\publish_release.ps1 -Publish -Draft
-```
-
-Do not publish or tag from a feature branch. Publish the inspected draft only after final maintainer review.
-
-## Development checks
-
-The canonical contributor check configures and builds the portable core code, runs CTest, checks formatting, parses
-the PowerShell scripts and runs the release policy tests. It does not need OBS, ONNX Runtime or model files:
-
-```powershell
-pwsh -NoProfile -File scripts/verify_repo.ps1 -Clean
-```
-
-To build only the core tracker and crop-controller tests:
-
-```powershell
-cmake --preset windows-core-tests
-cmake --build --preset windows-core-tests
-ctest --test-dir build_tests -C RelWithDebInfo
-```
-
-See [CONTRIBUTING.md](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/CONTRIBUTING.md), [architecture](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/architecture.md),
-[dependencies](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/dependencies.md) and [CI](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/ci.md).
+[Build, test and release guide](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/development.md) · [Contributing](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/CONTRIBUTING.md) · [Architecture](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/architecture.md) · [Dependencies](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/dependencies.md) · [CI checks](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/ci.md)
 
 ## License
 
 This project is licensed under the GNU General Public License version 2 or (at your option) any later version
 (`GPL-2.0-or-later`), with an additional permission for combining it with ONNX Runtime and DirectML. See
-[LICENSE](LICENSE). Bundled third-party files are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-
-## Notes
-
-- The ONNX backend expects YOLOX-style output with COCO class `0` as person. It checks every class score and accepts
-  a detection only when the person score is strong enough and is the best or near-best class.
-- Detection Model choices are Fast - YOLOX-Nano, Balanced - YOLOX-Tiny, Accurate / Slower - YOLOX-S and Custom ONNX.
-  YOLOX-S can be more accurate but is slower on CPU; raise Detection Interval to around `300` ms or return to Tiny if
-  OBS feels CPU-bound.
-- Presets set the model, tracker, tracking mode, Tracking Speed, Detection Interval, Max Zoom, framing preset and
-  Tracking Sensitivity. Presets keep the Processing choice. Low CPU keeps YOLOX-Tiny and raises Detection Interval.
-- Minimum Zoom limits how wide the crop can go while a subject is tracked, and Max Zoom limits how tight it can go.
-  Minimum Zoom defaults to `1.0` and does not stop the return to the full frame when nobody is tracked.
-- New filters start with Subject Lock set to `Lock Current Person`, which locks the framed person once they move.
-  Existing filters keep their mode. Clicking **Lock Current Subject** while the mode is Off switches to Manual and locks
-  the current subject.
-- Between detector results, ByteTrack predicts track motion so the crop stays responsive when inference is slower
-  than the OBS frame rate. If detections go stale, prediction slows and then holds the last box instead of drifting.
-- Supported capture formats include RGBA, BGRA/BGRX, BGR3, Y800, NV12, I420, I422, I444, AYUV, I010, P010, YUY2, UYVY
-  and YVYU.
-- If ONNX Runtime cannot start or inference fails, detections stop and the crop eases back to the full frame.
+[LICENSE](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/LICENSE). Bundled third-party files are listed in [THIRD_PARTY_NOTICES.md](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/THIRD_PARTY_NOTICES.md).
