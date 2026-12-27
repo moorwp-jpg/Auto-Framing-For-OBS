@@ -187,7 +187,7 @@ def collect(repo, records):
     return summarize(repo["stargazers_count"], releases)
 
 
-def badge(label, value):
+def badge(label, value, color):
     title = f"{label}: {value}"
     require(re.fullmatch(r"[A-Za-z0-9 .:+,-]+", title), "Invalid badge text")
     left = 12 + 8 * len(label)
@@ -195,7 +195,7 @@ def badge(label, value):
     svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{left + right}" height="22" role="img" aria-labelledby="title">
   <title id="title">{escape(title)}</title>
   <rect width="{left + right}" height="22" fill="#30363d"/>
-  <rect x="{left}" width="{right}" height="22" fill="#0969da"/>
+  <rect x="{left}" width="{right}" height="22" fill="{color}"/>
   <g fill="#fff" font-family="Verdana,DejaVu Sans,sans-serif" font-size="11" text-anchor="middle">
     <text x="{left / 2}" y="15">{escape(label)}</text>
     <text x="{left + right / 2}" y="15">{escape(value)}</text>
@@ -206,18 +206,20 @@ def badge(label, value):
     return svg.encode()
 
 
-def render(data):
+def render(data, *, legacy=False):
+    # The original snapshot used one lowercase blue for every value.
+    blue = "#0969da"
     return {
         JSON_FILE: (json.dumps(data, indent=2, sort_keys=True) + "\n").encode(),
-        "downloads.svg": badge("Package downloads", f"{data['downloads']['total']:,}"),
-        "preview.svg": badge("Preview", data["preview"]["version"]),
-        "stars.svg": badge("GitHub stars", f"{data['stars']:,}"),
-        "platform.svg": badge("Platform", "Windows x64"),
-        "license.svg": badge("License", "GPL v2+"),
+        "downloads.svg": badge("Package downloads", f"{data['downloads']['total']:,}", blue if legacy else "#0F766E"),
+        "preview.svg": badge("Preview", data["preview"]["version"], blue if legacy else "#946000"),
+        "stars.svg": badge("GitHub stars", f"{data['stars']:,}", blue if legacy else "#8250DF"),
+        "platform.svg": badge("Platform", "Windows x64", blue if legacy else "#0969DA"),
+        "license.svg": badge("License", "GPL v2+", blue if legacy else "#216E39"),
     }
 
 
-def validate(files):
+def validate(files, *, allow_legacy=False):
     require(JSON_FILE in files, "Missing statistics JSON")
     data = json.loads(files[JSON_FILE])
     require(isinstance(data, dict) and isinstance(data.get("releases"), dict) and "stars" in data,
@@ -226,7 +228,9 @@ def validate(files):
         tag: {key: release[key] for key in ("published_at", "prerelease", "packages")}
         for tag, release in data["releases"].items()
     }
-    require(files == render(summarize(data["stars"], releases)), "Invalid statistics snapshot")
+    canonical = summarize(data["stars"], releases)
+    require(files == render(canonical) or (allow_legacy and files == render(canonical, legacy=True)),
+            "Invalid statistics snapshot")
     return data
 
 

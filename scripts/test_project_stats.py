@@ -197,7 +197,23 @@ class GeneratorTests(unittest.TestCase):
                 self.assertNotIn(b"<script", content)
                 self.assertNotIn(b"href=", content)
         with self.assertRaises(ValueError):
-            stats.badge("Label", "<script>")
+            stats.badge("Label", "<script>", "#0969DA")
+
+    def test_palette_and_legacy_validation(self):
+        files = stats.render(stats.collect(REPO, fixtures()))
+        palette = {"downloads.svg": "#0F766E", "preview.svg": "#946000", "stars.svg": "#8250DF",
+                   "platform.svg": "#0969DA", "license.svg": "#216E39"}
+        old = files.copy()
+        for name, color in palette.items():
+            svg = ElementTree.fromstring(files[name])
+            self.assertEqual([rect.get("fill") for rect in svg[:][1:3]], ["#30363d", color])
+            old[name] = files[name].replace(color.encode(), b"#0969da")
+        self.assertEqual(stats.validate(old, allow_legacy=True), stats.validate(files))
+        with self.assertRaises(ValueError):
+            stats.validate(old)
+        for content in (files["stars.svg"], old["stars.svg"] + b" ", b"<svg>"):
+            with self.assertRaises(ValueError):
+                stats.validate(dict(old, **{"stars.svg": content}), allow_legacy=True)
 
 
 class PublicationTests(unittest.TestCase):
@@ -219,6 +235,23 @@ class PublicationTests(unittest.TestCase):
 
     def tip(self):
         return subprocess.check_output(["git", "ls-remote", "--refs", self.remote])
+
+    def test_legacy_migration_and_no_change(self):
+        data = stats.collect(REPO, self.records)
+        with patch.object(stats, "render", return_value=stats.render(data, legacy=True)):
+            self.write_files()
+            self.assertTrue(publisher.publish(self.directory, self.remote))
+        original = self.tip()
+        with self.assertRaises(ValueError):
+            publisher.publish(self.directory, self.remote)
+        self.write_files()
+        self.assertTrue(publisher.publish(self.directory, self.remote))
+        migrated = self.tip()
+        self.assertNotEqual(original, migrated)
+        self.assertFalse(publisher.publish(self.directory, self.remote))
+        self.assertEqual(self.tip(), migrated)
+        parent = subprocess.check_output(["git", "-C", self.remote, "rev-parse", publisher.REF + "^"])
+        self.assertEqual(parent.strip(), original.split()[0])
 
     def test_initial_update_and_no_change(self):
         self.assertTrue(publisher.publish(self.directory, self.remote))

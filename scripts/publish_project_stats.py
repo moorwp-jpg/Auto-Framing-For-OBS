@@ -51,7 +51,7 @@ def publish(directory, remote, token=None):
             entries = git("ls-tree", "--name-only", "-z", head).split(b"\0")[:-1]
             require(set(entries) == {name.encode() for name in files}, "Unexpected branch files")
             old = {name: git("cat-file", "blob", f"{head}:{name}") for name in files}
-            check_history(validate(old), current)
+            check_history(validate(old, allow_legacy=True), current)
             if files == old:
                 return False
             parent = ["-p", head]
