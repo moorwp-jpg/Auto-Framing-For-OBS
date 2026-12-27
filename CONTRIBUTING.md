@@ -10,6 +10,10 @@ Run the canonical checks before opening a pull request:
 pwsh -NoProfile -File scripts/verify_repo.ps1 -Clean
 ```
 
+For statistics or badge changes, run the [offline fixtures](docs/project-stats.md#local-checks) separately.
+Review the [bootstrap and release procedure](docs/project-stats.md#workflow-and-bootstrap) before changing
+badge references or version-specific download links.
+
 Keep OBS callbacks thin, place portable behavior in `obs-auto-framing-core`, preserve bounded scheduling and
 generation rejection, and add focused tests for behavioral changes. Public packages use YOLOX-Tiny by default, and
 both editions start new filters on CPU processing. Generated models, build output, archives, installers, and

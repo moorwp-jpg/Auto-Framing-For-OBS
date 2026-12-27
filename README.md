@@ -2,9 +2,21 @@
 
 [![GitHub Actions CI status](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/actions/workflows/ci.yml/badge.svg)](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/actions/workflows/ci.yml)
 
-**Auto Framing For OBS** is an OBS Studio video filter that keeps you in the shot as you move. It automatically
+<!-- Enable these badges after the first verified project-stats publication.
+[![Package downloads](https://raw.githubusercontent.com/moorwp-jpg/Auto-Framing-For-OBS/project-stats/downloads.svg)](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases)
+[![Current preview](https://raw.githubusercontent.com/moorwp-jpg/Auto-Framing-For-OBS/project-stats/preview.svg)](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases)
+[![GitHub stars](https://raw.githubusercontent.com/moorwp-jpg/Auto-Framing-For-OBS/project-stats/stars.svg)](https://github.com/moorwp-jpg/Auto-Framing-For-OBS)
+[![Windows x64](https://raw.githubusercontent.com/moorwp-jpg/Auto-Framing-For-OBS/project-stats/platform.svg)](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/install.md)
+[![GPL v2 or later](https://raw.githubusercontent.com/moorwp-jpg/Auto-Framing-For-OBS/project-stats/license.svg)](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/LICENSE)
+-->
+
+**Free and open source automatic framing for OBS Studio on Windows.**
+
+**Auto Framing For OBS** keeps you in the shot as you move. This video filter automatically
 tracks people in your camera feed and smoothly pans and zooms a virtual camera within the video. You can walk to
 a whiteboard while the shot follows you, switch to group framing for a guest or hold a wide shot with a hotkey.
+
+Person detection and tracking run locally on your computer. They require no account or cloud inference.
 
 **[Download v0.3.1 Preview](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases/tag/v0.3.1)** · [Project website](https://moorwp-jpg.github.io/Auto-Framing-For-OBS/) · [Installation guide](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/install.md) · [Documentation](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/tree/main/docs)
 
@@ -18,10 +30,9 @@ OBS Studio 32.1.2 development files.
 Start with **CPU**. Both editions include the same filter and YOLOX-Tiny person detector. New filters use CPU
 processing in both. Choose an installer for guided setup or a ZIP for a [manual or portable installation](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/install.md#portable-or-manual-zip).
 
-- **CPU (recommended)** uses the processor for person detection. Pick the installer ending in
-  `windows-x64-installer.exe`.
-- **DirectML** adds optional GPU acceleration for person detection. Pick the installer ending in
-  `directml-installer.exe` and select **GPU (experimental)** under **Processing** in the filter. It requires
+- **CPU (recommended)** uses the processor for person detection.
+- **DirectML** adds optional GPU acceleration for person detection. Select **GPU (experimental)** under
+  **Processing** in the filter. It requires
   a DirectX 12 GPU. The first start can take longer. If GPU processing fails to start or keeps failing after
   one restart, the filter falls back to CPU. Switch back to CPU if OBS stutters.
 
@@ -32,8 +43,15 @@ Install one edition per OBS folder. See [switching editions](https://github.com/
 **The installers are unsigned.** Windows SmartScreen may warn you. Download only from the project's
 [GitHub releases](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases) and verify the SHA-256 checksum before running an installer or extracting a ZIP.
 
-1. Close OBS Studio. Under **Assets** on the [preview release page](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases/tag/v0.3.1), download your installer and the
-   file with the same name ending in `.sha256`.
+### v0.3.1 Preview downloads
+
+| Edition | Windows installer | Portable ZIP |
+| --- | --- | --- |
+| CPU (recommended) | [CPU installer](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases/download/v0.3.1/obs-auto-framing-v0.3.1-windows-x64-installer.exe) · [CPU installer SHA-256](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases/download/v0.3.1/obs-auto-framing-v0.3.1-windows-x64-installer.exe.sha256) | [CPU ZIP](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases/download/v0.3.1/obs-auto-framing-v0.3.1-windows-x64.zip) · [CPU ZIP SHA-256](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases/download/v0.3.1/obs-auto-framing-v0.3.1-windows-x64.zip.sha256) |
+| DirectML | [DirectML installer](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases/download/v0.3.1/obs-auto-framing-v0.3.1-windows-x64-directml-installer.exe) · [DirectML installer SHA-256](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases/download/v0.3.1/obs-auto-framing-v0.3.1-windows-x64-directml-installer.exe.sha256) | [DirectML ZIP](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases/download/v0.3.1/obs-auto-framing-v0.3.1-windows-x64-directml.zip) · [DirectML ZIP SHA-256](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases/download/v0.3.1/obs-auto-framing-v0.3.1-windows-x64-directml.zip.sha256) |
+
+1. Close OBS Studio. Download your installer and its matching `.sha256` file from the table or under **Assets**
+   on the [preview release page](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases/tag/v0.3.1).
 2. Open PowerShell in your download folder. For the recommended CPU installer, run the command below.
    Substitute the filename for a different download.
 
