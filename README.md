@@ -1,6 +1,8 @@
 # Auto Framing For OBS
 
-[![CI](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/actions/workflows/ci.yml/badge.svg)](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/actions/workflows/ci.yml)
+[![CI](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/actions/workflows/ci.yml/badge.svg)](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/actions/workflows/ci.yml)     [![Downloads](https://img.shields.io/github/downloads/moorwp-jpg/Auto-Framing-For-OBS/total)](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases)     [![Release](https://img.shields.io/github/v/release/moorwp-jpg/Auto-Framing-For-OBS?include_prereleases)](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases)     [![Stars](https://img.shields.io/github/stars/moorwp-jpg/Auto-Framing-For-OBS)](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/stargazers)
+
+
 
 Auto Framing For OBS is a native OBS Studio video filter for Windows that crops and pans a camera or video source to
 keep a presenter or a group framed. It finds people with a YOLOX person detector running in ONNX Runtime, follows
