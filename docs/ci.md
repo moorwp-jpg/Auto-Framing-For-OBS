@@ -6,6 +6,7 @@ or use repository secrets.
 
 | Job | Runner | What it checks |
 | --- | --- | --- |
+| `Project statistics fixtures` | `ubuntu-24.04` | Runs offline Python tests, including publication to a disposable local Git remote. |
 | `Core Build & Tests (Windows)` | `windows-2025` | Configures and builds the portable core with MSVC and runs CTest. |
 | `C++ Format` | `windows-2025` | Installs the pinned LLVM `clang-format` and runs `scripts/check_format.ps1`. |
 | `PowerShell Syntax` | `windows-2025` | Parses the maintained scripts and runs the DirectML runtime acquisition and artifact integrity tests. |
@@ -21,7 +22,11 @@ Every `uses:` entry is pinned to a full commit SHA, with `persist-credentials: f
 - `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1` (v7.0.1)
 - `actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9` (v7.0.2)
 
-Both declare `using: node24`. The workflow has no nested JavaScript actions, no `setup-node` and no environment
+The separate [project statistics workflow](project-stats.md#workflow-and-bootstrap) also uses
+`actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333` (v8.0.2). It runs on a daily schedule,
+published releases and manual dispatch. Only its publication job has write permission.
+
+All three declare `using: node24`. The CI workflow has no nested JavaScript actions, no `setup-node` and no environment
 variable that forces a Node.js runtime.
 
 Local equivalent:
@@ -31,7 +36,8 @@ pwsh -NoProfile -File scripts/verify_repo.ps1 -Clean
 ```
 
 `verify_repo.ps1` runs the Windows core build, CTest, the format check, the PowerShell syntax check and the same
-script policy tests. It does not run the Linux or sanitizer jobs.
+script policy tests. It does not run the Linux or sanitizer jobs. For the statistics fixtures, follow the
+[local checks](project-stats.md#local-checks).
 
 ## Linux sanitizers locally
 

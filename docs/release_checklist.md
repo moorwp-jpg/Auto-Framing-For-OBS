@@ -1,7 +1,7 @@
 # v0.3.1 Preview release checklist
 
 Use this checklist first on the release-preparation PR, then repeat it against artifacts built from the merged public
-`main`. Do not tag or publish from a feature branch. Run every script with PowerShell 7 (`pwsh -NoProfile -File`).
+`main`. Do not tag or publish from a feature branch. Run the PowerShell scripts with PowerShell 7 (`pwsh -NoProfile -File`).
 Record what was run; never mark a manual OBS check as done unless it was performed.
 
 ## Repository and verification
@@ -58,6 +58,8 @@ Use disposable portable OBS folders only, never a real OBS installation.
 ## Release dry run and post-merge publication
 
 - [ ] Review `docs/release_notes/v0.3.1.md`.
+- [ ] Check the README version, package and checksum links, verification command and notes against the planned
+      release. Follow [statistics maintenance](project-stats.md#failure-recovery-and-release-maintenance).
 - [ ] Confirm all workflow `uses:` entries remain full-SHA pinned and use Node.js 24 actions.
 - [ ] Run `scripts/publish_release.ps1 -NoAuthCheck` and confirm all eight assets in order, the exact `--target` and
       the exact `--repo`.
@@ -69,3 +71,5 @@ Use disposable portable OBS folders only, never a real OBS installation.
 - [ ] Inspect tag `v0.3.1`, title `Auto Framing For OBS v0.3.1 Preview`, prerelease status, notes, sizes and all
       hashes.
 - [ ] Publish the draft only after final maintainer review.
+- [ ] Verify the published README download targets and the project statistics run, including the current preview
+      and its package and checksum links.

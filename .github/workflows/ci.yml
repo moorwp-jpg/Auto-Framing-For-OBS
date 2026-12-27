@@ -14,6 +14,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  project-stats-tests:
+    name: Project statistics fixtures
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run offline statistics tests
+        run: python3 -B -m unittest discover -s scripts -p test_project_stats.py -v
   windows-core:
     name: Core Build & Tests (Windows)
     runs-on: windows-2025
