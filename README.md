@@ -1,14 +1,12 @@
 # Auto Framing For OBS
 
 [![GitHub Actions CI status](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/actions/workflows/ci.yml/badge.svg)](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/actions/workflows/ci.yml)
-
-<!-- Enable these badges after the first verified project-stats publication.
 [![Package downloads](https://raw.githubusercontent.com/moorwp-jpg/Auto-Framing-For-OBS/project-stats/downloads.svg)](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases)
 [![Current preview](https://raw.githubusercontent.com/moorwp-jpg/Auto-Framing-For-OBS/project-stats/preview.svg)](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases)
 [![GitHub stars](https://raw.githubusercontent.com/moorwp-jpg/Auto-Framing-For-OBS/project-stats/stars.svg)](https://github.com/moorwp-jpg/Auto-Framing-For-OBS)
 [![Windows x64](https://raw.githubusercontent.com/moorwp-jpg/Auto-Framing-For-OBS/project-stats/platform.svg)](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/install.md)
 [![GPL v2 or later](https://raw.githubusercontent.com/moorwp-jpg/Auto-Framing-For-OBS/project-stats/license.svg)](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/LICENSE)
--->
+
 
 **Free and open source automatic framing for OBS Studio on Windows.**
 
