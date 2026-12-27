@@ -60,6 +60,8 @@ Use disposable portable OBS folders only, never a real OBS installation.
 - [ ] Review `docs/release_notes/v0.3.1.md`.
 - [ ] Check the README version, package and checksum links, verification command and notes against the planned
       release. Follow [statistics maintenance](project-stats.md#failure-recovery-and-release-maintenance).
+- [ ] Review the [website fallback links](website.md#release-maintenance) against the planned release.
+      After publication, check the homepage, statistics snapshot and all package and checksum URLs.
 - [ ] Confirm all workflow `uses:` entries remain full-SHA pinned and use Node.js 24 actions.
 - [ ] Run `scripts/publish_release.ps1 -NoAuthCheck` and confirm all eight assets in order, the exact `--target` and
       the exact `--repo`.
