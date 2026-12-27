@@ -114,6 +114,9 @@ Load only trusted [optional models](https://github.com/moorwp-jpg/Auto-Framing-F
 
 [Build, test and release guide](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/development.md) · [Contributing](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/CONTRIBUTING.md) · [Architecture](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/architecture.md) · [Dependencies](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/dependencies.md) · [CI checks](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/ci.md)
 
+See the [website maintenance guide](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/website.md) and
+[statistics and badges](https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/project-stats.md) for release updates.
+
 ## License
 
 This project is licensed under the GNU General Public License version 2 or (at your option) any later version

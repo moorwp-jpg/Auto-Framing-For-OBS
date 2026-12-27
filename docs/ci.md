@@ -39,6 +39,10 @@ pwsh -NoProfile -File scripts/verify_repo.ps1 -Clean
 script policy tests. It does not run the Linux or sanitizer jobs. For the statistics fixtures, follow the
 [local checks](project-stats.md#local-checks).
 
+GitHub Pages builds the public website from `main` using the existing Pages configuration.
+Run the [website checks](website.md#deployment-checks) separately for layout, fallback and browser behavior.
+The statistics workflow updates only the snapshot branch. See [palette migration](project-stats.md#badge-palette-migration).
+
 ## Linux sanitizers locally
 
 Both sanitizer jobs raise the worker thread pool test timeout from 15 to 60 seconds and keep JUnit XML and

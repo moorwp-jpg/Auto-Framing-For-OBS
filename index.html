@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Auto Framing For OBS | Automatic camera framing for OBS Studio</title>
+  <meta name="description" content="Keep presenters and groups in frame with smooth virtual pan and zoom. A free, open-source OBS Studio filter for Windows x64 with local person tracking.">
+  <link rel="canonical" href="https://moorwp-jpg.github.io/Auto-Framing-For-OBS/">
+  <link rel="icon" href="website/mark.svg" type="image/svg+xml">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://moorwp-jpg.github.io/Auto-Framing-For-OBS/">
+  <meta property="og:title" content="Auto Framing For OBS">
+  <meta property="og:description" content="Stay in frame. Automatically. Free, open-source camera framing for OBS Studio on Windows x64.">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Auto Framing For OBS">
+  <meta name="twitter:description" content="Local person tracking and smooth virtual camera movement for OBS Studio on Windows x64.">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Auto Framing For OBS",
+    "url": "https://moorwp-jpg.github.io/Auto-Framing-For-OBS/",
+    "applicationCategory": "MultimediaApplication",
+    "operatingSystem": "Windows x64",
+    "softwareRequirements": "OBS Studio",
+    "isAccessibleForFree": true,
+    "license": "https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/LICENSE",
+    "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
+  }
+  </script>
+  <link rel="stylesheet" href="website/style.css">
+  <script defer src="website/site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="wrap">
+    <a class="brand" href="./"><img src="website/mark.svg" width="34" height="34" alt="">Auto Framing For OBS</a>
+    <nav aria-label="Main">
+      <a href="#features">Features</a>
+      <a href="#downloads">Downloads</a>
+      <a href="#installation">Installation</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/moorwp-jpg/Auto-Framing-For-OBS/tree/main/docs">Documentation</a>
+      <a href="https://github.com/moorwp-jpg/Auto-Framing-For-OBS">GitHub ↗</a>
+    </nav>
+    <button type="button" id="theme" aria-label="Dark theme" aria-pressed="false" hidden>
+      <span aria-hidden="true">☾</span>
+    </button>
+  </header>
+  <main id="main">
+    <section class="hero wrap" aria-labelledby="headline">
+      <div>
+        <p class="eyebrow">Free and open source · Windows x64</p>
+        <h1 id="headline">Stay in frame. <span>Automatically.</span></h1>
+        <p class="lead">Move around while you present. This OBS Studio filter follows you or your group with smooth virtual pan and zoom. Detection and tracking run locally.</p>
+        <div class="actions">
+          <a class="button primary" href="https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases/download/v0.3.1/obs-auto-framing-v0.3.1-windows-x64-installer.exe" aria-label="Download for Windows, CPU installer" data-package="cpu.installer.url">Download for Windows <span aria-hidden="true">↓</span></a>
+          <a class="button" href="https://github.com/moorwp-jpg/Auto-Framing-For-OBS">View on GitHub ↗</a>
+        </div>
+        <p class="note">CPU installer · Unsigned preview · <a href="https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases/download/v0.3.1/obs-auto-framing-v0.3.1-windows-x64-installer.exe.sha256" data-package="cpu.installer.sha256_url">Verify SHA-256</a></p>
+      </div>
+      <div class="graphic" aria-hidden="true"><div class="frame"><i></i><i></i><i></i><i></i></div></div>
+    </section>
+    <dl class="facts wrap">
+      <div><dt>Preview release</dt><dd><a href="https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases/tag/v0.3.1" data-release data-version>v0.3.1</a></dd></div>
+      <div><dt>Package downloads</dt><dd id="count">Unavailable</dd></div>
+      <div><dt>Open-source license</dt><dd><a href="https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/LICENSE">GPL v2 or later</a></dd></div>
+    </dl>
+    <section id="features" class="wrap section">
+      <h2>Frame the shot your way</h2>
+      <div class="features">
+        <article><h3>Follow a presenter or group</h3><p>Automatic person tracking keeps a presenter in view. Switch to Group to frame several people together.</p></article>
+        <article><h3>Set the pace and crop</h3><p>Start with Presenter Smooth or try Presenter Fast. Choose Headroom, Tight or Full Body framing and adjust tracking speed and zoom limits.</p></article>
+        <article><h3>Lock onto a subject</h3><p>Lock Current Person follows the framed presenter once they move. Use Manual to lock or unlock the current subject yourself.</p></article>
+        <article><h3>Take manual control</h3><p>Pause the crop, resume tracking, return to a wide shot or glide back to the presenter. Assign OBS hotkeys to switch shots without opening the filter.</p></article>
+        <article><h3>Process video locally</h3><p>The filter detects people on your computer using the bundled YOLOX-Tiny model. No account or cloud inference is required.</p></article>
+        <article><h3>Choose your processor</h3><p>Both editions start on CPU detection. The DirectML edition lets you try experimental GPU acceleration on a DirectX 12 GPU.</p></article>
+      </div>
+    </section>
+    <section id="downloads" class="wrap section">
+      <h2>Download <span data-version>v0.3.1</span> Preview</h2>
+      <p>Windows x64 only. Tested with OBS Studio 32.2.2 on Windows 11 for v0.3.1.</p>
+      <p class="warning"><strong>Installers are unsigned.</strong> Windows SmartScreen may warn you. Compare each package with its matching SHA-256 file before use. A matching hash checks file integrity and cannot establish publisher identity or guarantee safety.</p>
+      <div class="editions">
+        <article>
+          <h3>CPU <small>Recommended</small></h3>
+          <p>Use your CPU for detection. This edition includes the full filter and works without DirectML acceleration.</p>
+            <div class="package">
+              <a href="https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases/download/v0.3.1/obs-auto-framing-v0.3.1-windows-x64-installer.exe" aria-label="Windows installer, CPU" data-package="cpu.installer.url">Windows installer <span aria-hidden="true">↓</span></a>
+              <a href="https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases/download/v0.3.1/obs-auto-framing-v0.3.1-windows-x64-installer.exe.sha256" data-package="cpu.installer.sha256_url" aria-label="SHA-256 for CPU installer">SHA-256</a>
+            </div>
+            <div class="package">
+              <a href="https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases/download/v0.3.1/obs-auto-framing-v0.3.1-windows-x64.zip" aria-label="Portable ZIP, CPU" data-package="cpu.zip.url">Portable ZIP <span aria-hidden="true">↓</span></a>
+              <a href="https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases/download/v0.3.1/obs-auto-framing-v0.3.1-windows-x64.zip.sha256" data-package="cpu.zip.sha256_url" aria-label="SHA-256 for CPU ZIP">SHA-256</a>
+            </div>
+          <a data-release href="https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases/tag/v0.3.1">CPU release notes ↗</a>
+        </article>
+        <article>
+          <h3>DirectML <small>Experimental GPU</small></h3>
+          <p>For a DirectX 12 GPU, select GPU (experimental) under Processing. If GPU startup fails or errors persist after a restart, the filter falls back to CPU.</p>
+            <div class="package">
+              <a href="https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases/download/v0.3.1/obs-auto-framing-v0.3.1-windows-x64-directml-installer.exe" aria-label="Windows installer, DirectML" data-package="directml.installer.url">Windows installer <span aria-hidden="true">↓</span></a>
+              <a href="https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases/download/v0.3.1/obs-auto-framing-v0.3.1-windows-x64-directml-installer.exe.sha256" data-package="directml.installer.sha256_url" aria-label="SHA-256 for DirectML installer">SHA-256</a>
+            </div>
+            <div class="package">
+              <a href="https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases/download/v0.3.1/obs-auto-framing-v0.3.1-windows-x64-directml.zip" aria-label="Portable ZIP, DirectML" data-package="directml.zip.url">Portable ZIP <span aria-hidden="true">↓</span></a>
+              <a href="https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases/download/v0.3.1/obs-auto-framing-v0.3.1-windows-x64-directml.zip.sha256" data-package="directml.zip.sha256_url" aria-label="SHA-256 for DirectML ZIP">SHA-256</a>
+            </div>
+          <a data-release href="https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases/tag/v0.3.1">DirectML release notes ↗</a>
+        </article>
+      </div>
+    </section>
+    <section id="installation" class="wrap section split">
+      <div>
+        <h2>Quick installation</h2>
+        <a href="https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/install.md">Complete installation guide ↗</a>
+      </div>
+      <ol>
+        <li>Close OBS Studio and choose one edition per OBS folder.</li>
+        <li>Download the installer or ZIP and its matching SHA-256 file from GitHub Releases.</li>
+        <li>In PowerShell, run <code>Get-FileHash -Algorithm SHA256 -LiteralPath "C:\path\to\package"</code> with your file path. Compare the full hash with the checksum file. Discard mismatched downloads.</li>
+        <li>Run the verified installer or extract the ZIP into the OBS folder containing <code>bin\64bit\obs64.exe</code>. Program Files installations require administrator permission.</li>
+        <li>Restart OBS. Open your video source’s Filters and add <strong>Auto Framing</strong> under Effect Filters, above any crop or scale filters.</li>
+      </ol>
+    </section>
+    <section id="faq" class="wrap section split">
+      <h2>Frequently asked questions</h2>
+      <div>
+        <details><summary>Which operating systems are supported?</summary><p>The preview is for Windows x64. The v0.3.1 release was tested on Windows 11 with OBS Studio 32.2.2.</p></details>
+        <details><summary>Do I need a GPU for tracking?</summary><p>CPU detection is the default in both editions. Choose DirectML only if you want to try GPU detection on a DirectX 12 GPU. The first start may take longer. Switch back to CPU if OBS stutters.</p></details>
+        <details><summary>Will my camera work?</summary><p>Use a camera or video source that supplies supported video frames in OBS. Turn off Autorotation and place Auto Framing above crop and scale filters. See <a href="https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/docs/troubleshooting.md">troubleshooting</a> for format and framing issues.</p></details>
+        <details><summary>Do I need internet access or an account?</summary><p>Download the package and checksum online. Once installed, tracking and detection run locally without an account or internet connection.</p></details>
+        <details><summary>Why does Windows SmartScreen warn me?</summary><p>The installers are unsigned. Verify the source and checksum before running a download. A matching checksum cannot confirm who signed the software.</p></details>
+        <details><summary>Can I use portable OBS?</summary><p>Yes. Extract the verified ZIP into a local portable OBS folder or choose that folder in the installer. Mapped drives and UNC network paths are unsupported by the installer.</p></details>
+        <details><summary>What are the known limitations?</summary><p>OBS-rotated video is unsupported. A person on a screen or someone closer to the camera can affect automatic subject selection. Try Manual subject lock in these scenes. See the <a data-release href="https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases/tag/v0.3.1">preview notes</a> for details.</p></details>
+        <details><summary>How do I report a bug?</summary><p>Check the <a href="https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/SUPPORT.md">support guide</a> and include your OBS version, edition and sanitized logs in a <a href="https://github.com/moorwp-jpg/Auto-Framing-For-OBS/issues/new/choose">GitHub issue</a>. Report vulnerabilities privately through the <a href="https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/SECURITY.md">security policy</a>.</p></details>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <nav aria-label="Footer">
+      <a href="https://github.com/moorwp-jpg/Auto-Framing-For-OBS">GitHub</a>
+      <a href="https://github.com/moorwp-jpg/Auto-Framing-For-OBS/tree/main/docs">Documentation</a>
+      <a href="https://github.com/moorwp-jpg/Auto-Framing-For-OBS/releases">Releases</a>
+      <a href="https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/SUPPORT.md">Support</a>
+      <a href="https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/SECURITY.md">Security policy</a>
+      <a href="https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/LICENSE">License</a>
+      <a href="https://github.com/moorwp-jpg/Auto-Framing-For-OBS/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a>
+    </nav>
+    <p>Auto Framing For OBS is an independent project. OBS Studio and Microsoft do not endorse this plugin. It uses YOLOX, ONNX Runtime and, optionally, Microsoft DirectML.</p>
+  </footer>
+</body>
+</html>

@@ -77,9 +77,31 @@ publication job needs `contents: write`. Checkout credentials are never persiste
    logs. The first successful run creates an independent root commit with just the six files.
 3. Check all six raw URLs, the release links, counts and SVG titles. Confirm a second run with identical
    data reports **No changes** and leaves the tip unchanged.
-4. Through a separately approved README pull request, remove the comment delimiters and instruction around
-   the five badge links. Check GitHub's rendered images and links before merging. The initial README keeps
-   those references commented out so visitors see no missing images.
+4. Check the five active README badge links and the native CI badge in GitHub. Allow time for image caches
+   to refresh after publication.
+
+## Badge palette migration
+
+The first hosted snapshot used lowercase `#0969da` for all five values. The publisher accepts that exact
+canonical set only when reading the existing branch tip. Incoming snapshots must use the new colors.
+Both paths validate canonical JSON, all SVG bytes and the complete file set. Mixed palettes and edited
+SVGs fail validation. All previous download counts and release metadata still pass the history checks.
+
+After approval and merge, check the next scheduled run or dispatch **Project statistics** from `main`.
+The normal non-force push replaces all five SVGs in one commit. Compare the raw files with the table below.
+The JSON schema stays at version 1. With unchanged data, its bytes stay identical. Confirm a second run
+with identical inputs reports **No changes**.
+
+| Badge | Value background |
+| --- | --- |
+| Package downloads | `#0F766E` |
+| Preview | `#946000` |
+| GitHub stars | `#8250DF` |
+| Platform | `#0969DA` |
+| License | `#216E39` |
+
+If a rollback is needed, keep validation compatible with both complete previous palettes. A blue-only
+validator would reject a migrated tip. Never edit the branch directly or force-push it.
 
 ## Failure recovery and release maintenance
 
