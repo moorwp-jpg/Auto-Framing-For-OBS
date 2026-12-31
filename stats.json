@@ -1,10 +1,10 @@
 {
   "downloads": {
-    "cpu": 246,
+    "cpu": 248,
     "directml": 18,
-    "installer": 173,
-    "total": 264,
-    "zip": 91
+    "installer": 174,
+    "total": 266,
+    "zip": 92
   },
   "preview": {
     "packages": {
@@ -74,12 +74,12 @@
       "packages": {
         "obs-auto-framing-v0.3.1-windows-x64-directml-installer.exe": 7,
         "obs-auto-framing-v0.3.1-windows-x64-directml.zip": 3,
-        "obs-auto-framing-v0.3.1-windows-x64-installer.exe": 4,
-        "obs-auto-framing-v0.3.1-windows-x64.zip": 4
+        "obs-auto-framing-v0.3.1-windows-x64-installer.exe": 5,
+        "obs-auto-framing-v0.3.1-windows-x64.zip": 5
       },
       "prerelease": true,
       "published_at": "2026-12-23T17:19:18Z",
-      "total": 18
+      "total": 20
     }
   },
   "repository": "moorwp-jpg/Auto-Framing-For-OBS",
